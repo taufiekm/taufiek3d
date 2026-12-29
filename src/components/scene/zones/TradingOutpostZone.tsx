@@ -37,16 +37,42 @@ function AntennaTower({ pos, height = 5.4 }: { pos: [number, number, number]; he
     <group position={pos}>
       <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.68, 0.92, 0.7, 16]} />
-        <meshStandardMaterial color="#b4bcc4" map={metalTex.map} bumpMap={metalTex.bumpMap} bumpScale={0.09} roughness={0.5} metalness={0.42} />
+        <meshStandardMaterial
+          color="#b4bcc4"
+          map={metalTex.map}
+          normalMap={metalTex.normalMap}
+          normalScale={new THREE.Vector2(0.65, 0.65)}
+          roughnessMap={metalTex.roughnessMap}
+          roughness={0.3}
+          metalness={0.76}
+          envMapIntensity={1.25}
+        />
       </mesh>
       <mesh position={[0, 0.78, 0]} castShadow>
         <cylinderGeometry args={[0.42, 0.65, 0.28, 16]} />
-        <meshStandardMaterial color="#7b8794" map={metalTex.map} bumpMap={metalTex.bumpMap} bumpScale={0.07} roughness={0.46} metalness={0.48} />
+        <meshStandardMaterial
+          color="#7b8794"
+          map={metalTex.map}
+          normalMap={metalTex.normalMap}
+          normalScale={new THREE.Vector2(0.55, 0.55)}
+          roughnessMap={metalTex.roughnessMap}
+          roughness={0.3}
+          metalness={0.76}
+          envMapIntensity={1.25}
+        />
       </mesh>
       {/* Lattice spire */}
       <mesh position={[0, height * 0.5 + 0.5, 0]} castShadow>
         <cylinderGeometry args={[0.07, 0.26, height, 6]} />
-        <meshStandardMaterial color="#87929e" map={metalTex.map} roughness={0.48} metalness={0.5} />
+        <meshStandardMaterial
+          color="#87929e"
+          map={metalTex.map}
+          normalMap={metalTex.normalMap}
+          normalScale={new THREE.Vector2(0.5, 0.5)}
+          roughness={0.3}
+          metalness={0.76}
+          envMapIntensity={1.25}
+        />
       </mesh>
       {/* Cross dishes */}
       <mesh position={[0.38, height * 0.68, 0]} rotation={[0, 0, -Math.PI / 2.6]} castShadow>
@@ -194,10 +220,11 @@ export function TradingOutpostZone() {
               color="#7d8a96"
               map={metalTex.map}
               normalMap={metalTex.normalMap}
-              normalScale={new THREE.Vector2(0.7, 0.7)}
+              normalScale={new THREE.Vector2(0.75, 0.75)}
               roughnessMap={metalTex.roughnessMap}
-              roughness={0.42}
-              metalness={0.52}
+              roughness={0.3}
+              metalness={0.76}
+              envMapIntensity={1.25}
             />
           </mesh>
           <mesh position={[0, 0.72, 0]} castShadow>
@@ -205,11 +232,12 @@ export function TradingOutpostZone() {
             <meshStandardMaterial
               color="#9aa7b4"
               map={metalTex.map}
-              bumpMap={metalTex.bumpMap}
-              bumpScale={0.08}
+              normalMap={metalTex.normalMap}
+              normalScale={new THREE.Vector2(0.65, 0.65)}
               roughnessMap={metalTex.roughnessMap}
-              roughness={0.42}
-              metalness={0.5}
+              roughness={0.3}
+              metalness={0.76}
+              envMapIntensity={1.25}
             />
           </mesh>
           {/* Glowing cyan energy pool ring with ripple texture */}

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isMobileDevice } from './device';
 
 export interface ProceduralTextureSet {
   map: THREE.CanvasTexture;
@@ -78,7 +79,7 @@ function finalizeTexture(
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = 4;
+  tex.anisotropy = isMobileDevice() ? 4 : 8;
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.needsUpdate = true;
   return tex;
@@ -98,7 +99,7 @@ let cachedLavender: ProceduralTextureSet | null = null;
 let cachedSlate: ProceduralTextureSet | null = null;
 let cachedGlowSprite: THREE.CanvasTexture | null = null;
 
-// Tactile pastel peach sand / Martian soil with wind-swept ripples and fine mineral grit
+// Silky sculpted miniature clay & fine wind-swept Martian sand (zero polka-dot speckle noise)
 export function getSandTextures(): ProceduralTextureSet {
   if (cachedSand) return cachedSand;
   const size = 512;
@@ -108,50 +109,55 @@ export function getSandTextures(): ProceduralTextureSet {
   const [cBump, ctxB] = makeCanvas(size);
   const [cRough, ctxR] = makeCanvas(size);
 
-  // Neutral-warm base so vertex colors blend smoothly while retaining rich grain
   ctxM.fillStyle = '#efe2da';
   ctxM.fillRect(0, 0, size, size);
 
   ctxB.fillStyle = '#808080';
   ctxB.fillRect(0, 0, size, size);
 
-  ctxR.fillStyle = '#e0e0e0';
+  ctxR.fillStyle = '#e4e4e4';
   ctxR.fillRect(0, 0, size, size);
 
-  // Soft wind-swept diagonal dune ripples (tileable via periodic sin waves)
+  // Smooth multi-frequency wind-swept dune ripples + satin crest / matte trough roughness
   for (let y = 0; y < size; y += 2) {
     for (let x = 0; x < size; x += 2) {
       const u = (x / size) * Math.PI * 2;
       const v = (y / size) * Math.PI * 2;
       const ripple =
-        Math.sin(v * 6 + Math.sin(u * 2) * 1.4) * 0.5 +
-        Math.sin(u * 4 + v * 3) * 0.25 +
-        Math.sin(u * 10 - v * 8) * 0.12;
-      const bVal = Math.max(0, Math.min(255, Math.round(128 + ripple * 42)));
+        Math.sin(v * 6 + Math.sin(u * 2) * 1.4) * 0.48 +
+        Math.sin(u * 3 + v * 4) * 0.24 +
+        Math.cos(u * 7 - v * 5) * 0.14 +
+        Math.sin(u * 11 + v * 9) * 0.08;
+      const bVal = Math.max(0, Math.min(255, Math.round(128 + ripple * 48)));
       ctxB.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
       ctxB.fillRect(x, y, 2, 2);
 
-      const mDelta = Math.round(ripple * 11);
+      const mDelta = Math.round(ripple * 12);
       const r = Math.min(255, Math.max(0, 239 + mDelta));
       const g = Math.min(255, Math.max(0, 224 + mDelta));
       const b = Math.min(255, Math.max(0, 214 + mDelta));
       ctxM.fillStyle = `rgb(${r},${g},${b})`;
       ctxM.fillRect(x, y, 2, 2);
+
+      // Slightly satin-rubbed dune crests (~195) vs powdery matte troughs (~245)
+      const rVal = Math.max(185, Math.min(250, Math.round(220 - ripple * 28)));
+      ctxR.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+      ctxR.fillRect(x, y, 2, 2);
     }
   }
 
-  // Soft warm & terracotta mineral patches
-  for (let i = 0; i < 65; i++) {
+  // Soft warm peach / terracotta / lavender mineral patches (delicate clay mottling)
+  for (let i = 0; i < 72; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const rad = 18 + rand() * 44;
+    const rad = 22 + rand() * 54;
     const grad = ctxM.createRadialGradient(px, py, 2, px, py, rad);
     if (i % 3 === 0) {
-      grad.addColorStop(0, 'rgba(205, 138, 118, 0.18)');
+      grad.addColorStop(0, 'rgba(205, 138, 118, 0.13)');
     } else if (i % 3 === 1) {
-      grad.addColorStop(0, 'rgba(255, 240, 228, 0.22)');
+      grad.addColorStop(0, 'rgba(255, 240, 228, 0.15)');
     } else {
-      grad.addColorStop(0, 'rgba(182, 152, 204, 0.12)');
+      grad.addColorStop(0, 'rgba(182, 152, 204, 0.08)');
     }
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctxM.fillStyle = grad;
@@ -160,38 +166,34 @@ export function getSandTextures(): ProceduralTextureSet {
     ctxM.fill();
   }
 
-  // Fine sand grit speckles & tiny clay pebbles
-  for (let i = 0; i < 3600; i++) {
+  // Ultra-fine realistic mineral grit (0.5..1.1px, soft alpha — no chunky dots!)
+  for (let i = 0; i < 4500; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const s = 1 + rand() * 2.1;
+    const s = 0.5 + rand() * 0.6;
     const tone = rand();
     if (tone < 0.45) {
-      ctxM.fillStyle = `rgba(176, 110, 92, ${0.18 + rand() * 0.28})`;
-      ctxB.fillStyle = `rgba(60, 60, 60, ${0.35 + rand() * 0.3})`;
-      ctxR.fillStyle = `rgba(245, 245, 245, 0.4)`;
-    } else if (tone < 0.82) {
-      ctxM.fillStyle = `rgba(255, 244, 234, ${0.22 + rand() * 0.3})`;
-      ctxB.fillStyle = `rgba(200, 200, 200, ${0.3 + rand() * 0.3})`;
-      ctxR.fillStyle = `rgba(210, 210, 210, 0.35)`;
+      ctxM.fillStyle = `rgba(176, 112, 92, ${0.07 + rand() * 0.08})`;
+      ctxB.fillStyle = `rgba(88, 88, 88, ${0.14 + rand() * 0.12})`;
+      ctxR.fillStyle = 'rgba(245, 245, 245, 0.2)';
+    } else if (tone < 0.84) {
+      ctxM.fillStyle = `rgba(255, 244, 234, ${0.08 + rand() * 0.08})`;
+      ctxB.fillStyle = `rgba(176, 176, 176, ${0.12 + rand() * 0.1})`;
+      ctxR.fillStyle = 'rgba(200, 200, 200, 0.2)';
     } else {
-      ctxM.fillStyle = `rgba(155, 128, 186, ${0.18 + rand() * 0.2})`;
-      ctxB.fillStyle = `rgba(185, 185, 185, 0.35)`;
-      ctxR.fillStyle = `rgba(235, 235, 235, 0.35)`;
+      ctxM.fillStyle = `rgba(155, 128, 186, ${0.07 + rand() * 0.07})`;
+      ctxB.fillStyle = `rgba(165, 165, 165, 0.14)`;
+      ctxR.fillStyle = 'rgba(235, 235, 235, 0.2)';
     }
-    ctxM.beginPath();
-    ctxM.arc(px, py, s, 0, Math.PI * 2);
-    ctxM.fill();
-    ctxB.beginPath();
-    ctxB.arc(px, py, s * 0.9, 0, Math.PI * 2);
-    ctxB.fill();
+    ctxM.fillRect(px, py, s, s);
+    ctxB.fillRect(px, py, s, s);
     ctxR.fillRect(px, py, s, s);
   }
 
   cachedSand = {
     map: finalizeTexture(cMap, true, 2, 2),
     bumpMap: finalizeTexture(cBump, false, 2, 2),
-    normalMap: heightCanvasToNormalTexture(cBump, 2.6, 2, 2),
+    normalMap: heightCanvasToNormalTexture(cBump, 3.2, 2, 2),
     roughnessMap: finalizeTexture(cRough, false, 2, 2),
   };
   return cachedSand;
@@ -214,45 +216,57 @@ export function getRockTextures(): ProceduralTextureSet {
   ctxR.fillStyle = '#e2e2e2';
   ctxR.fillRect(0, 0, size, size);
 
-  // Horizontal sedimentary rock strata bands
+  // Horizontal sedimentary rock strata bands with terracotta/ochre/rust richness & roughness contrast
   for (let y = 0; y < size; y++) {
     const v = (y / size) * Math.PI * 2;
     const strata =
       Math.sin(v * 5.0) * 0.45 +
       Math.sin(v * 11.0 + 1.2) * 0.3 +
       Math.cos(v * 23.0 - 0.6) * 0.16;
-    const bright = Math.round(226 + strata * 24);
-    const green = Math.round(202 + strata * 22);
-    const blue = Math.round(192 + strata * 20);
-    ctxM.fillStyle = `rgb(${Math.min(255, Math.max(150, bright))},${Math.min(255, Math.max(130, green))},${Math.min(255, Math.max(120, blue))})`;
+    const ochre = Math.sin(v * 3.0 + 0.8) * 10;
+    const bright = Math.round(226 + strata * 26 + ochre * 0.4);
+    const green = Math.round(200 + strata * 22 + ochre * 0.8);
+    const blue = Math.round(188 + strata * 19 - ochre * 0.4);
+    ctxM.fillStyle = `rgb(${Math.min(255, Math.max(145, bright))},${Math.min(255, Math.max(125, green))},${Math.min(255, Math.max(115, blue))})`;
     ctxM.fillRect(0, y, size, 1);
 
-    const bVal = Math.min(255, Math.max(40, Math.round(128 + strata * 58)));
+    const bVal = Math.min(255, Math.max(36, Math.round(128 + strata * 64)));
     ctxB.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
     ctxB.fillRect(0, y, size, 1);
+
+    // Burnished clay crests vs dusty matte recesses
+    const rVal = Math.min(250, Math.max(182, Math.round(222 - strata * 28)));
+    ctxR.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+    ctxR.fillRect(0, y, size, 1);
   }
 
-  // Organic wavy crack/crevice lines along strata
+  // Organic wavy crack/crevice lines along strata with subtle crevice AO darkening
   for (let i = 0; i < 18; i++) {
     const baseY = rand() * size;
-    ctxM.strokeStyle = `rgba(112, 58, 52, ${0.14 + rand() * 0.22})`;
-    ctxM.lineWidth = 1.2 + rand() * 2.4;
-    ctxB.strokeStyle = `rgba(28, 28, 28, ${0.38 + rand() * 0.28})`;
-    ctxB.lineWidth = 1.5 + rand() * 2.5;
+    ctxM.strokeStyle = `rgba(98, 48, 42, ${0.18 + rand() * 0.24})`;
+    ctxM.lineWidth = 1.4 + rand() * 2.6;
+    ctxB.strokeStyle = `rgba(24, 24, 24, ${0.42 + rand() * 0.3})`;
+    ctxB.lineWidth = 1.6 + rand() * 2.6;
+    ctxR.strokeStyle = 'rgba(248, 248, 248, 0.5)';
+    ctxR.lineWidth = 2.0 + rand() * 2.4;
     ctxM.beginPath();
     ctxB.beginPath();
+    ctxR.beginPath();
     for (let x = 0; x <= size; x += 16) {
       const yy = baseY + Math.sin((x / size) * Math.PI * 4 + i * 1.9) * (6 + rand() * 4);
       if (x === 0) {
         ctxM.moveTo(x, yy);
         ctxB.moveTo(x, yy);
+        ctxR.moveTo(x, yy);
       } else {
         ctxM.lineTo(x, yy);
         ctxB.lineTo(x, yy);
+        ctxR.lineTo(x, yy);
       }
     }
     ctxM.stroke();
     ctxB.stroke();
+    ctxR.stroke();
   }
 
   // Sculpted clay mottling & stone grit
@@ -297,7 +311,7 @@ export function getRockTextures(): ProceduralTextureSet {
   cachedRock = {
     map: finalizeTexture(cMap, true, 1, 1),
     bumpMap: finalizeTexture(cBump, false, 1, 1),
-    normalMap: heightCanvasToNormalTexture(cBump, 4.2, 1, 1),
+    normalMap: heightCanvasToNormalTexture(cBump, 4.6, 1, 1),
     roughnessMap: finalizeTexture(cRough, false, 1, 1),
   };
   return cachedRock;
@@ -501,16 +515,16 @@ export function getPlasterTextures(): ProceduralTextureSet {
   cachedPlaster = {
     map: finalizeTexture(cMap, true, 1, 1),
     bumpMap: finalizeTexture(cBump, false, 1, 1),
-    normalMap: heightCanvasToNormalTexture(cBump, 2.2, 1, 1),
+    normalMap: heightCanvasToNormalTexture(cBump, 2.6, 1, 1),
     roughnessMap: finalizeTexture(cRough, false, 1, 1),
   };
   return cachedPlaster;
 }
 
-// Brushed satin metal with clean panel seam lines and tiny rivets (zero text)
+// High-res 512px brushed satin metal with anisotropic streaks, bevel panel seams, wear & rivets
 export function getBrushedMetalTextures(): ProceduralTextureSet {
   if (cachedMetal) return cachedMetal;
-  const size = 256;
+  const size = 512;
   const rand = mulberry32(606);
   const [cMap, ctxM] = makeCanvas(size);
   const [cBump, ctxB] = makeCanvas(size);
@@ -520,68 +534,78 @@ export function getBrushedMetalTextures(): ProceduralTextureSet {
   ctxM.fillRect(0, 0, size, size);
   ctxB.fillStyle = '#808080';
   ctxB.fillRect(0, 0, size, size);
-  ctxR.fillStyle = '#9a9a9a';
+  ctxR.fillStyle = '#929292';
   ctxR.fillRect(0, 0, size, size);
 
-  // Fine horizontal brushed grain
+  // Fine horizontal anisotropic brushed grain
   for (let y = 0; y < size; y++) {
-    const shift = Math.round((rand() - 0.5) * 16);
-    const v = 220 + shift;
-    ctxM.fillStyle = `rgb(${v},${v + 2},${Math.min(255, v + 5)})`;
+    const shift = Math.round((rand() - 0.5) * 18);
+    const v = Math.max(185, Math.min(248, 220 + shift));
+    ctxM.fillStyle = `rgb(${v},${Math.min(255, v + 2)},${Math.min(255, v + 6)})`;
     ctxM.fillRect(0, y, size, 1);
-    const b = 128 + shift;
+    const b = Math.max(85, Math.min(175, 128 + shift));
     ctxB.fillStyle = `rgb(${b},${b},${b})`;
     ctxB.fillRect(0, y, size, 1);
+    const r = Math.max(105, Math.min(165, 134 - shift));
+    ctxR.fillStyle = `rgb(${r},${r},${r})`;
+    ctxR.fillRect(0, y, size, 1);
   }
 
-  // Clean geometric panel seams
-  ctxM.strokeStyle = 'rgba(72, 82, 98, 0.28)';
-  ctxM.lineWidth = 2;
-  ctxB.strokeStyle = 'rgba(34, 34, 34, 0.65)';
-  ctxB.lineWidth = 2.5;
-  ctxR.strokeStyle = 'rgba(220, 220, 220, 0.7)';
-  ctxR.lineWidth = 2.5;
-  for (const pos of [64, 128, 192]) {
+  // Recessed geometric panel seams + subtle metallic edge-wear highlight
+  for (const pos of [128, 256, 384]) {
+    ctxM.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+    ctxM.lineWidth = 2;
     ctxM.beginPath();
-    ctxM.moveTo(0, pos);
-    ctxM.lineTo(size, pos);
+    ctxM.moveTo(0, pos + 3);
+    ctxM.lineTo(size, pos + 3);
     ctxM.stroke();
-    ctxB.beginPath();
-    ctxB.moveTo(0, pos);
-    ctxB.lineTo(size, pos);
-    ctxB.stroke();
-    ctxR.beginPath();
-    ctxR.moveTo(0, pos);
-    ctxR.lineTo(size, pos);
-    ctxR.stroke();
-  }
-  ctxM.beginPath();
-  ctxM.moveTo(128, 0);
-  ctxM.lineTo(128, size);
-  ctxM.stroke();
-  ctxB.beginPath();
-  ctxB.moveTo(128, 0);
-  ctxB.lineTo(128, size);
-  ctxB.stroke();
 
-  // Tiny corner rivets along panel joints
-  for (const ry of [12, 56, 72, 120, 136, 184, 200, 244]) {
-    for (const rx of [118, 138, 10, 246]) {
-      ctxM.fillStyle = 'rgba(90, 100, 118, 0.35)';
+    ctxR.strokeStyle = 'rgb(85, 85, 85)';
+    ctxR.lineWidth = 3;
+    ctxR.beginPath();
+    ctxR.moveTo(0, pos + 3);
+    ctxR.lineTo(size, pos + 3);
+    ctxR.stroke();
+
+    ctxM.strokeStyle = 'rgba(58, 68, 84, 0.34)';
+    ctxM.lineWidth = 3;
+    ctxB.strokeStyle = 'rgba(26, 26, 26, 0.78)';
+    ctxB.lineWidth = 4;
+    ctxR.strokeStyle = 'rgb(230, 230, 230)';
+    ctxR.lineWidth = 4;
+    ctxM.beginPath(); ctxM.moveTo(0, pos); ctxM.lineTo(size, pos); ctxM.stroke();
+    ctxB.beginPath(); ctxB.moveTo(0, pos); ctxB.lineTo(size, pos); ctxB.stroke();
+    ctxR.beginPath(); ctxR.moveTo(0, pos); ctxR.lineTo(size, pos); ctxR.stroke();
+  }
+  ctxM.strokeStyle = 'rgba(58, 68, 84, 0.34)';
+  ctxM.lineWidth = 3;
+  ctxB.strokeStyle = 'rgba(26, 26, 26, 0.78)';
+  ctxB.lineWidth = 4;
+  ctxM.beginPath(); ctxM.moveTo(256, 0); ctxM.lineTo(256, size); ctxM.stroke();
+  ctxB.beginPath(); ctxB.moveTo(256, 0); ctxB.lineTo(256, size); ctxB.stroke();
+
+  // Raised corner rivets along panel joints
+  for (const ry of [24, 112, 144, 240, 272, 368, 400, 488]) {
+    for (const rx of [236, 276, 20, 492]) {
+      ctxM.fillStyle = 'rgba(78, 88, 106, 0.38)';
       ctxM.beginPath();
-      ctxM.arc(rx, ry, 1.8, 0, Math.PI * 2);
+      ctxM.arc(rx, ry, 3.2, 0, Math.PI * 2);
       ctxM.fill();
-      ctxB.fillStyle = 'rgba(220, 220, 220, 0.75)';
+      ctxB.fillStyle = 'rgba(235, 235, 235, 0.84)';
       ctxB.beginPath();
-      ctxB.arc(rx, ry, 1.8, 0, Math.PI * 2);
+      ctxB.arc(rx, ry, 3.2, 0, Math.PI * 2);
       ctxB.fill();
+      ctxR.fillStyle = 'rgb(90, 90, 90)';
+      ctxR.beginPath();
+      ctxR.arc(rx, ry, 3.2, 0, Math.PI * 2);
+      ctxR.fill();
     }
   }
 
   cachedMetal = {
     map: finalizeTexture(cMap, true, 1, 1),
     bumpMap: finalizeTexture(cBump, false, 1, 1),
-    normalMap: heightCanvasToNormalTexture(cBump, 2.4, 1, 1),
+    normalMap: heightCanvasToNormalTexture(cBump, 3.0, 1, 1),
     roughnessMap: finalizeTexture(cRough, false, 1, 1),
   };
   return cachedMetal;

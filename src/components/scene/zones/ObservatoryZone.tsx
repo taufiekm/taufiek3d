@@ -36,19 +36,28 @@ function PlainObservatoryDome({
       {/* Subtle brushed gold trim band */}
       <mesh position={[0, 1.72, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[1.56, 0.08, 10, 32]} />
-        <meshStandardMaterial color="#c9a55a" map={metalTex.map} roughness={0.38} metalness={0.48} />
+        <meshStandardMaterial
+          color="#d4ad5a"
+          map={metalTex.map}
+          normalMap={metalTex.normalMap}
+          normalScale={new THREE.Vector2(0.5, 0.5)}
+          roughness={0.24}
+          metalness={0.86}
+          envMapIntensity={1.35}
+        />
       </mesh>
-      {/* Clean plain dome with subtle panel seams (zero text/logos) */}
+      {/* Clean plain dome with subtle brushed metal finish (zero text/logos) */}
       <mesh position={[0, 1.72, 0]} castShadow receiveShadow>
         <sphereGeometry args={[1.54, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
         <meshStandardMaterial
           color="#d8dbe0"
           map={metalTex.map}
-          bumpMap={metalTex.bumpMap}
-          bumpScale={0.07}
+          normalMap={metalTex.normalMap}
+          normalScale={new THREE.Vector2(0.5, 0.5)}
           roughnessMap={metalTex.roughnessMap}
-          roughness={0.48}
-          metalness={0.22}
+          roughness={0.34}
+          metalness={0.44}
+          envMapIntensity={1.15}
         />
       </mesh>
       {/* Warm wooden doorway */}
@@ -69,21 +78,46 @@ function PlainObservatoryDome({
         <group position={[0.2, 2.55, 0.5]} rotation={[-0.65, 0.35, 0]}>
           <mesh castShadow>
             <cylinderGeometry args={[0.32, 0.42, 1.85, 16]} />
-            <meshStandardMaterial color="#b8985c" map={metalTex.map} bumpMap={metalTex.bumpMap} bumpScale={0.06} roughness={0.36} metalness={0.5} />
+            <meshStandardMaterial
+              color="#c8a256"
+              map={metalTex.map}
+              normalMap={metalTex.normalMap}
+              normalScale={new THREE.Vector2(0.5, 0.5)}
+              roughness={0.24}
+              metalness={0.86}
+              envMapIntensity={1.35}
+            />
           </mesh>
           <mesh position={[0, 0.96, 0]}>
             <cylinderGeometry args={[0.36, 0.36, 0.16, 16]} />
-            <meshStandardMaterial color="#d4b572" roughness={0.35} metalness={0.45} />
+            <meshStandardMaterial color="#d8b86e" roughness={0.24} metalness={0.86} envMapIntensity={1.35} />
           </mesh>
           <mesh position={[0, 1.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
             <circleGeometry args={[0.28, 16]} />
-            <meshStandardMaterial color="#9fd4e8" emissive="#67e8f9" emissiveIntensity={0.7} />
+            <meshPhysicalMaterial
+              color="#9fd4e8"
+              emissive="#67e8f9"
+              emissiveIntensity={0.65}
+              roughness={0.05}
+              clearcoat={1}
+              clearcoatRoughness={0.04}
+              ior={1.52}
+              envMapIntensity={1.6}
+            />
           </mesh>
         </group>
       ) : (
         <mesh position={[0, 2.25, 1.32]} rotation={[0.22, 0, 0]}>
           <circleGeometry args={[0.56, 20]} />
-          <meshStandardMaterial color="#a6d2e6" roughness={0.2} metalness={0.25} />
+          <meshPhysicalMaterial
+            color="#a6d2e6"
+            roughness={0.05}
+            metalness={0.18}
+            clearcoat={1}
+            clearcoatRoughness={0.04}
+            ior={1.52}
+            envMapIntensity={1.6}
+          />
         </mesh>
       )}
     </group>
@@ -95,6 +129,7 @@ export function ObservatoryZone() {
   const y = getTerrainHeight(x, z);
   const slateTex = useMemo(() => getSlateTextures(), []);
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
+  const metalTex = useMemo(() => getBrushedMetalTextures(), []);
 
   return (
     <group position={[x, y, z]}>
@@ -134,7 +169,15 @@ export function ObservatoryZone() {
             </mesh>
             <mesh position={[0, 0.92, 0]} rotation={[0.85, 0, 0]}>
               <cylinderGeometry args={[0.08, 0.12, 0.68, 12]} />
-              <meshStandardMaterial color="#c49a4c" map={stoneTex.map} roughness={0.35} metalness={0.55} />
+              <meshStandardMaterial
+                color="#c8a256"
+                map={metalTex.map}
+                normalMap={metalTex.normalMap}
+                normalScale={new THREE.Vector2(0.45, 0.45)}
+                roughness={0.24}
+                metalness={0.86}
+                envMapIntensity={1.35}
+              />
             </mesh>
           </group>
         ))}

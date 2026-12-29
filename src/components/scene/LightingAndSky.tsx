@@ -138,7 +138,15 @@ export function LightingAndSky() {
       <directionalLight position={[10, 12, -28]} intensity={0.54} color="#c4b5fd" />
 
       {/* Procedural studio HDRI environment reflections (no external HDR downloads) */}
-      <Environment resolution={isMobile ? 128 : 256} frames={1} environmentIntensity={0.62}>
+      <Environment resolution={isMobile ? 128 : 256} frames={1} environmentIntensity={isMobile ? 0.72 : 0.88}>
+        <Lightformer
+          form="rect"
+          intensity={2.0}
+          color="#fff5e4"
+          position={[0, 28, 12]}
+          scale={[22, 12, 1]}
+          target={[0, 0, 0]}
+        />
         <Lightformer
           form="ring"
           intensity={2.2}

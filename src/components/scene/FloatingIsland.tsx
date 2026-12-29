@@ -6,7 +6,9 @@ import {
   getLavenderTextures,
   getRockTextures,
   getSandTextures,
+  getStoneBrickTextures,
 } from '../../utils/proceduralTextures';
+import { isMobileDevice } from '../../utils/device';
 
 interface RockClusterSpec {
   pos: [number, number, number];
@@ -138,6 +140,7 @@ function getSculptedRockGeo(): THREE.BufferGeometry {
 }
 
 function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockClusterSpec) {
+  const isMobile = useMemo(() => isMobileDevice(), []);
   const groundY = getTerrainHeight(pos[0], pos[2]);
   const tierColors = ['#d8765e', '#df8269', '#e69074', '#ec9c7f', '#e1896e'];
   const rockGeo = useMemo(() => getSculptedRockGeo(), []);
@@ -194,15 +197,32 @@ function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockCluster
           castShadow
           receiveShadow
         >
-          <meshStandardMaterial
-            color={tier.color}
-            map={rockTex.map}
-            normalMap={rockTex.normalMap}
-            normalScale={new THREE.Vector2(0.85, 0.85)}
-            roughnessMap={rockTex.roughnessMap}
-            roughness={0.86}
-            metalness={0.02}
-          />
+          {isMobile ? (
+            <meshStandardMaterial
+              color={tier.color}
+              map={rockTex.map}
+              normalMap={rockTex.normalMap}
+              normalScale={new THREE.Vector2(1.15, 1.15)}
+              roughnessMap={rockTex.roughnessMap}
+              roughness={0.84}
+              metalness={0.02}
+              envMapIntensity={0.72}
+            />
+          ) : (
+            <meshPhysicalMaterial
+              color={tier.color}
+              map={rockTex.map}
+              normalMap={rockTex.normalMap}
+              normalScale={new THREE.Vector2(1.15, 1.15)}
+              roughnessMap={rockTex.roughnessMap}
+              roughness={0.84}
+              metalness={0.02}
+              sheen={0.28}
+              sheenRoughness={0.82}
+              sheenColor="#ffd8c4"
+              envMapIntensity={0.72}
+            />
+          )}
         </mesh>
       ))}
     </group>
@@ -212,6 +232,7 @@ function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockCluster
 export function FloatingIsland() {
   const sandTex = useMemo(() => getSandTextures(), []);
   const rockTex = useMemo(() => getRockTextures(), []);
+  const stoneTex = useMemo(() => getStoneBrickTextures(), []);
   const rockGeo = useMemo(() => getSculptedRockGeo(), []);
   const trailCoreMats = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const trailGlowMats = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
@@ -492,16 +513,17 @@ export function FloatingIsland() {
 
   return (
     <group>
-      {/* Main sculpted peach sand terrain with procedural dune normal relief */}
+      {/* Main sculpted peach sand terrain with smooth wind-swept clay normal relief */}
       <mesh geometry={topGeometry} receiveShadow castShadow>
         <meshStandardMaterial
           vertexColors
           map={sandTex.map}
           normalMap={sandTex.normalMap}
-          normalScale={new THREE.Vector2(0.32, 0.32)}
+          normalScale={new THREE.Vector2(0.58, 0.58)}
           roughnessMap={sandTex.roughnessMap}
-          roughness={0.9}
-          metalness={0.01}
+          roughness={0.88}
+          metalness={0.02}
+          envMapIntensity={0.68}
         />
       </mesh>
 
@@ -554,7 +576,7 @@ export function FloatingIsland() {
         </group>
       ))}
 
-      {/* Neat curved stepping stones connecting Compass Plaza to Booking Pavilion */}
+      {/* Neat curved hand-carved stone stepping tiles connecting Compass Plaza to Booka */}
       {steppingStones.map(([x, z], idx) => (
         <mesh
           key={idx}
@@ -565,11 +587,12 @@ export function FloatingIsland() {
         >
           <boxGeometry args={[0.72, 0.16, 1.15]} />
           <meshStandardMaterial
-            color="#e8ded3"
-            map={sandTex.map}
-            bumpMap={sandTex.bumpMap}
-            bumpScale={0.08}
-            roughness={0.84}
+            color="#e6ddd2"
+            map={stoneTex.map}
+            normalMap={stoneTex.normalMap}
+            normalScale={new THREE.Vector2(0.55, 0.55)}
+            roughnessMap={stoneTex.roughnessMap}
+            roughness={0.82}
           />
         </mesh>
       ))}

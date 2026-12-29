@@ -127,10 +127,16 @@ export function DesignerStudioZone() {
           <meshPhysicalMaterial
             color="#ffeec9"
             emissive="#ffae42"
-            emissiveIntensity={0.28}
+            emissiveIntensity={0.22}
             transparent
-            opacity={0.34}
-            roughness={0.12}
+            opacity={0.32}
+            roughness={0.06}
+            metalness={0.04}
+            clearcoat={1}
+            clearcoatRoughness={0.04}
+            ior={1.52}
+            reflectivity={0.95}
+            envMapIntensity={1.65}
           />
         </mesh>
         {/* Warm wooden geodesic frame struts */}
@@ -156,10 +162,14 @@ export function DesignerStudioZone() {
             <meshPhysicalMaterial
               color="#a5f3fc"
               emissive="#38bdf8"
-              emissiveIntensity={1.55}
+              emissiveIntensity={1.45}
               transparent
               opacity={0.85}
-              roughness={0.08}
+              roughness={0.06}
+              clearcoat={1}
+              clearcoatRoughness={0.04}
+              ior={1.6}
+              envMapIntensity={1.6}
             />
           </mesh>
           <GlowHalo position={[0, 1.65, 0]} color="#67e8f9" size={3.2} opacity={0.56} />
@@ -174,7 +184,15 @@ export function DesignerStudioZone() {
           </mesh>
           <mesh position={[0, 1.42, 0]} rotation={[0, 0, 1.05]}>
             <cylinderGeometry args={[0.1, 0.15, 0.95, 12]} />
-            <meshStandardMaterial color="#c49a4c" map={metalTex.map} bumpMap={metalTex.bumpMap} bumpScale={0.05} roughness={0.32} metalness={0.55} />
+            <meshStandardMaterial
+              color="#c8a256"
+              map={metalTex.map}
+              normalMap={metalTex.normalMap}
+              normalScale={new THREE.Vector2(0.5, 0.5)}
+              roughness={0.24}
+              metalness={0.86}
+              envMapIntensity={1.35}
+            />
           </mesh>
         </group>
 

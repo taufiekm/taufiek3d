@@ -19,13 +19,14 @@ export function LandingPadZone() {
         <mesh position={[0, 0.08, 0]} receiveShadow castShadow>
           <cylinderGeometry args={[4.2, 4.5, 0.16, 48]} />
           <meshStandardMaterial
-            color="#8b8e99"
+            color="#9aa2b0"
             map={metalTex.map}
-            bumpMap={metalTex.bumpMap}
-            bumpScale={0.09}
+            normalMap={metalTex.normalMap}
+            normalScale={new THREE.Vector2(0.65, 0.65)}
             roughnessMap={metalTex.roughnessMap}
-            roughness={0.48}
-            metalness={0.42}
+            roughness={0.32}
+            metalness={0.76}
+            envMapIntensity={1.25}
           />
         </mesh>
 
@@ -33,13 +34,14 @@ export function LandingPadZone() {
         <mesh position={[0, 0.17, 0]} receiveShadow>
           <cylinderGeometry args={[3.72, 3.72, 0.06, 48]} />
           <meshStandardMaterial
-            color="#4f5460"
+            color="#4a505c"
             map={slateTex.map}
             normalMap={slateTex.normalMap}
-            normalScale={new THREE.Vector2(0.45, 0.45)}
+            normalScale={new THREE.Vector2(0.55, 0.55)}
             roughnessMap={slateTex.roughnessMap}
-            roughness={0.7}
-            metalness={0.24}
+            roughness={0.58}
+            metalness={0.28}
+            envMapIntensity={0.95}
           />
         </mesh>
 
@@ -72,7 +74,16 @@ export function LandingPadZone() {
           >
             <mesh castShadow receiveShadow>
               <boxGeometry args={[0.92, 0.28, 0.62]} />
-              <meshStandardMaterial color="#7d828d" map={metalTex.map} bumpMap={metalTex.bumpMap} bumpScale={0.08} roughness={0.52} metalness={0.38} />
+              <meshStandardMaterial
+                color="#8a92a0"
+                map={metalTex.map}
+                normalMap={metalTex.normalMap}
+                normalScale={new THREE.Vector2(0.65, 0.65)}
+                roughnessMap={metalTex.roughnessMap}
+                roughness={0.32}
+                metalness={0.76}
+                envMapIntensity={1.25}
+              />
             </mesh>
             <mesh position={[0, 0.17, 0]}>
               <boxGeometry args={[0.58, 0.14, 0.34]} />

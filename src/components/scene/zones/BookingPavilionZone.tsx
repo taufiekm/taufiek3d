@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
@@ -77,10 +78,19 @@ function DomeUnit({
         </mesh>
       )}
 
-      {/* Smooth sky-blue skylight cap */}
+      {/* Smooth sky-blue glossy curved skylight glass */}
       <mesh position={[0, height + radius * 0.68, 0]} scale={[1, 0.36, 1]}>
         <sphereGeometry args={[radius * 0.42, 20, 12]} />
-        <meshStandardMaterial color="#b3dce8" roughness={0.22} metalness={0.12} />
+        <meshPhysicalMaterial
+          color="#b3dce8"
+          roughness={0.07}
+          metalness={0.08}
+          clearcoat={1}
+          clearcoatRoughness={0.05}
+          ior={1.5}
+          reflectivity={0.95}
+          envMapIntensity={1.55}
+        />
       </mesh>
 
       {/* Warm glowing arched doorway with carved stone frame */}
@@ -144,6 +154,12 @@ export function BookingPavilionZone() {
       bookaLogoTex.dispose();
     };
   }, [bookaLogoTex]);
+
+  useFrame((_, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
+    waterTex.normalMap.offset.x = (waterTex.normalMap.offset.x + delta * 0.04) % 1;
+    waterTex.normalMap.offset.y = (waterTex.normalMap.offset.y + delta * 0.025) % 1;
+  });
 
   return (
     <group position={[x, y, z]}>
@@ -228,15 +244,19 @@ export function BookingPavilionZone() {
           </mesh>
           <mesh position={[0, 0.17, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <circleGeometry args={[1.15, 32]} />
-            <meshStandardMaterial
-              color="#c8f2f5"
+            <meshPhysicalMaterial
+              color="#b8eef5"
               map={waterTex.map}
               normalMap={waterTex.normalMap}
-              normalScale={new THREE.Vector2(0.45, 0.45)}
-              emissive="#67e8f9"
-              emissiveIntensity={0.85}
-              roughness={0.08}
-              metalness={0.18}
+              normalScale={new THREE.Vector2(0.55, 0.55)}
+              emissive="#38bdf8"
+              emissiveIntensity={0.55}
+              roughness={0.05}
+              metalness={0.14}
+              clearcoat={1}
+              clearcoatRoughness={0.04}
+              ior={1.33}
+              envMapIntensity={1.65}
             />
           </mesh>
         </group>
