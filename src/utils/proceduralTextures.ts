@@ -99,65 +99,65 @@ let cachedLavender: ProceduralTextureSet | null = null;
 let cachedSlate: ProceduralTextureSet | null = null;
 let cachedGlowSprite: THREE.CanvasTexture | null = null;
 
-// Silky sculpted miniature clay & fine wind-swept Martian sand (zero polka-dot speckle noise)
+// HD 1024x1024 lunar / Martian space regolith with recessed micro-craters, rocky pores & dry cracks
 export function getSandTextures(): ProceduralTextureSet {
   if (cachedSand) return cachedSand;
-  const size = 512;
+  const size = 1024;
   const rand = mulberry32(101);
 
   const [cMap, ctxM] = makeCanvas(size);
   const [cBump, ctxB] = makeCanvas(size);
   const [cRough, ctxR] = makeCanvas(size);
 
-  ctxM.fillStyle = '#efe2da';
+  ctxM.fillStyle = '#eddcd2';
   ctxM.fillRect(0, 0, size, size);
 
   ctxB.fillStyle = '#808080';
   ctxB.fillRect(0, 0, size, size);
 
-  ctxR.fillStyle = '#e4e4e4';
+  ctxR.fillStyle = '#e6e6e6';
   ctxR.fillRect(0, 0, size, size);
 
-  // Smooth multi-frequency wind-swept dune ripples + satin crest / matte trough roughness
+  // Tileable wind-swept lunar dust ripples + rocky ridge contrast (draw at 2px step for speed)
   for (let y = 0; y < size; y += 2) {
     for (let x = 0; x < size; x += 2) {
       const u = (x / size) * Math.PI * 2;
       const v = (y / size) * Math.PI * 2;
       const ripple =
-        Math.sin(v * 6 + Math.sin(u * 2) * 1.4) * 0.48 +
-        Math.sin(u * 3 + v * 4) * 0.24 +
-        Math.cos(u * 7 - v * 5) * 0.14 +
-        Math.sin(u * 11 + v * 9) * 0.08;
-      const bVal = Math.max(0, Math.min(255, Math.round(128 + ripple * 48)));
+        Math.sin(v * 6 + Math.sin(u * 2) * 1.4) * 0.44 +
+        Math.sin(u * 4 + v * 5) * 0.24 +
+        Math.cos(u * 9 - v * 7) * 0.16 +
+        Math.sin(u * 16 + v * 13) * 0.1;
+      const bVal = Math.max(0, Math.min(255, Math.round(128 + ripple * 46)));
       ctxB.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
       ctxB.fillRect(x, y, 2, 2);
 
-      const mDelta = Math.round(ripple * 12);
-      const r = Math.min(255, Math.max(0, 239 + mDelta));
-      const g = Math.min(255, Math.max(0, 224 + mDelta));
-      const b = Math.min(255, Math.max(0, 214 + mDelta));
+      const mDelta = Math.round(ripple * 14);
+      const r = Math.min(255, Math.max(0, 237 + mDelta));
+      const g = Math.min(255, Math.max(0, 220 + mDelta));
+      const b = Math.min(255, Math.max(0, 210 + mDelta));
       ctxM.fillStyle = `rgb(${r},${g},${b})`;
       ctxM.fillRect(x, y, 2, 2);
 
-      // Slightly satin-rubbed dune crests (~195) vs powdery matte troughs (~245)
-      const rVal = Math.max(185, Math.min(250, Math.round(220 - ripple * 28)));
+      // Matte powdery dust troughs (~246) vs lightly packed stony ridges (~184)
+      const rVal = Math.max(182, Math.min(248, Math.round(218 - ripple * 30)));
       ctxR.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
       ctxR.fillRect(x, y, 2, 2);
     }
   }
 
-  // Soft warm peach / terracotta / lavender mineral patches (delicate clay mottling)
-  for (let i = 0; i < 72; i++) {
+  // Broad warm mineral patches across the regolith
+  for (let i = 0; i < 90; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const rad = 22 + rand() * 54;
+    const rad = 28 + rand() * 88;
     const grad = ctxM.createRadialGradient(px, py, 2, px, py, rad);
     if (i % 3 === 0) {
-      grad.addColorStop(0, 'rgba(205, 138, 118, 0.13)');
+      grad.addColorStop(0, 'rgba(188, 118, 98, 0.16)');
     } else if (i % 3 === 1) {
-      grad.addColorStop(0, 'rgba(255, 240, 228, 0.15)');
+      grad.addColorStop(0, 'rgba(255, 242, 232, 0.16)');
     } else {
-      grad.addColorStop(0, 'rgba(182, 152, 204, 0.08)');
+      grad.addColorStop(0, 'rgba(162, 132, 188, 0.12)');
     }
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctxM.fillStyle = grad;
@@ -166,24 +166,107 @@ export function getSandTextures(): ProceduralTextureSet {
     ctxM.fill();
   }
 
-  // Ultra-fine realistic mineral grit (0.5..1.1px, soft alpha — no chunky dots!)
-  for (let i = 0; i < 4500; i++) {
+  // Helper to paint tileable elements across edges cleanly
+  const wrapOffsets = (x: number, y: number, r: number): [number, number][] => {
+    const xs = [0];
+    const ys = [0];
+    if (x - r < 0) xs.push(size);
+    if (x + r > size) xs.push(-size);
+    if (y - r < 0) ys.push(size);
+    if (y + r > size) ys.push(-size);
+    const out: [number, number][] = [];
+    for (const ox of xs) {
+      for (const oy of ys) out.push([x + ox, y + oy]);
+    }
+    return out;
+  };
+
+  // ~55 realistic recessed lunar micro-craters with shadowed bowl & raised sunlit rim
+  for (let i = 0; i < 55; i++) {
+    const cx = rand() * size;
+    const cy = rand() * size;
+    const rad = 5 + rand() * 19;
+    const outerR = rad * 1.48;
+    for (const [wx, wy] of wrapOffsets(cx, cy, outerR)) {
+      // Albedo: raised brighter rim + concave darker terracotta-umber bowl
+      const mGrad = ctxM.createRadialGradient(wx, wy, rad * 0.12, wx, wy, outerR);
+      mGrad.addColorStop(0.0, 'rgba(116, 68, 62, 0.56)');
+      mGrad.addColorStop(0.48, 'rgba(138, 84, 74, 0.42)');
+      mGrad.addColorStop(0.68, 'rgba(255, 232, 214, 0.46)');
+      mGrad.addColorStop(0.84, 'rgba(246, 218, 200, 0.22)');
+      mGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+      ctxM.fillStyle = mGrad;
+      ctxM.beginPath();
+      ctxM.arc(wx, wy, outerR, 0, Math.PI * 2);
+      ctxM.fill();
+
+      // Bump: deep depressed bowl (25..65) -> raised crater lip (205..235) -> neutral blend
+      const bGrad = ctxB.createRadialGradient(wx, wy, rad * 0.1, wx, wy, outerR);
+      bGrad.addColorStop(0.0, 'rgba(24, 24, 24, 0.92)');
+      bGrad.addColorStop(0.5, 'rgba(54, 54, 54, 0.72)');
+      bGrad.addColorStop(0.7, 'rgba(228, 228, 228, 0.85)');
+      bGrad.addColorStop(0.86, 'rgba(192, 192, 192, 0.42)');
+      bGrad.addColorStop(1.0, 'rgba(128, 128, 128, 0)');
+      ctxB.fillStyle = bGrad;
+      ctxB.beginPath();
+      ctxB.arc(wx, wy, outerR, 0, Math.PI * 2);
+      ctxB.fill();
+
+      // Roughness: dusty matte inside bowl
+      const rGrad = ctxR.createRadialGradient(wx, wy, rad * 0.1, wx, wy, rad * 1.1);
+      rGrad.addColorStop(0.0, 'rgba(250, 250, 250, 0.75)');
+      rGrad.addColorStop(0.75, 'rgba(232, 232, 232, 0.38)');
+      rGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+      ctxR.fillStyle = rGrad;
+      ctxR.beginPath();
+      ctxR.arc(wx, wy, rad * 1.1, 0, Math.PI * 2);
+      ctxR.fill();
+    }
+  }
+
+  // ~35 fine dry regolith micro-cracks
+  for (let i = 0; i < 35; i++) {
+    let x = rand() * size;
+    let y = rand() * size;
+    let ang = rand() * Math.PI * 2;
+    const segs = 4 + Math.floor(rand() * 5);
+    ctxM.strokeStyle = `rgba(118, 68, 58, ${0.22 + rand() * 0.16})`;
+    ctxM.lineWidth = 0.9 + rand() * 0.8;
+    ctxB.strokeStyle = 'rgba(38, 38, 38, 0.55)';
+    ctxB.lineWidth = 1.2 + rand() * 0.8;
+    ctxM.beginPath();
+    ctxB.beginPath();
+    ctxM.moveTo(x, y);
+    ctxB.moveTo(x, y);
+    for (let s = 0; s < segs; s++) {
+      ang += (rand() - 0.5) * 1.2;
+      x += Math.cos(ang) * (10 + rand() * 16);
+      y += Math.sin(ang) * (10 + rand() * 16);
+      ctxM.lineTo(x, y);
+      ctxB.lineTo(x, y);
+    }
+    ctxM.stroke();
+    ctxB.stroke();
+  }
+
+  // High-frequency crisp regolith grit & tiny rocky pores (~16,000 sharp grains)
+  for (let i = 0; i < 16000; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const s = 0.5 + rand() * 0.6;
+    const s = 1.0 + rand() * 1.4;
     const tone = rand();
-    if (tone < 0.45) {
-      ctxM.fillStyle = `rgba(176, 112, 92, ${0.07 + rand() * 0.08})`;
-      ctxB.fillStyle = `rgba(88, 88, 88, ${0.14 + rand() * 0.12})`;
-      ctxR.fillStyle = 'rgba(245, 245, 245, 0.2)';
-    } else if (tone < 0.84) {
-      ctxM.fillStyle = `rgba(255, 244, 234, ${0.08 + rand() * 0.08})`;
-      ctxB.fillStyle = `rgba(176, 176, 176, ${0.12 + rand() * 0.1})`;
-      ctxR.fillStyle = 'rgba(200, 200, 200, 0.2)';
+    if (tone < 0.42) {
+      ctxM.fillStyle = `rgba(132, 78, 66, ${0.18 + rand() * 0.2})`;
+      ctxB.fillStyle = `rgba(54, 54, 54, ${0.38 + rand() * 0.26})`;
+      ctxR.fillStyle = 'rgba(248, 248, 248, 0.35)';
+    } else if (tone < 0.82) {
+      ctxM.fillStyle = `rgba(255, 240, 226, ${0.16 + rand() * 0.2})`;
+      ctxB.fillStyle = `rgba(202, 202, 202, ${0.32 + rand() * 0.25})`;
+      ctxR.fillStyle = 'rgba(188, 188, 188, 0.35)';
     } else {
-      ctxM.fillStyle = `rgba(155, 128, 186, ${0.07 + rand() * 0.07})`;
-      ctxB.fillStyle = `rgba(165, 165, 165, 0.14)`;
-      ctxR.fillStyle = 'rgba(235, 235, 235, 0.2)';
+      ctxM.fillStyle = `rgba(150, 120, 178, ${0.14 + rand() * 0.14})`;
+      ctxB.fillStyle = 'rgba(182, 182, 182, 0.28)';
+      ctxR.fillStyle = 'rgba(232, 232, 232, 0.3)';
     }
     ctxM.fillRect(px, py, s, s);
     ctxB.fillRect(px, py, s, s);
@@ -191,10 +274,10 @@ export function getSandTextures(): ProceduralTextureSet {
   }
 
   cachedSand = {
-    map: finalizeTexture(cMap, true, 2, 2),
-    bumpMap: finalizeTexture(cBump, false, 2, 2),
-    normalMap: heightCanvasToNormalTexture(cBump, 3.2, 2, 2),
-    roughnessMap: finalizeTexture(cRough, false, 2, 2),
+    map: finalizeTexture(cMap, true, 4, 4),
+    bumpMap: finalizeTexture(cBump, false, 4, 4),
+    normalMap: heightCanvasToNormalTexture(cBump, 4.8, 4, 4),
+    roughnessMap: finalizeTexture(cRough, false, 4, 4),
   };
   return cachedSand;
 }

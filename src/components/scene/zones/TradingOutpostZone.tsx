@@ -435,8 +435,8 @@ export function TradingOutpostZone() {
           <LightPool position={[0, 0.09, 0]} color="#22d3ee" radius={4.5} opacity={0.32} />
           <pointLight position={[0, 2.8, 0]} color="#38e8ff" intensity={8.0} distance={15} decay={2} />
 
-          {/* Angled Orbi Trade flagship podium signboard clear of circular projector ribs */}
-          <group position={[0.0, 0.68, 3.18]} rotation={[-0.22, 0.16, 0]}>
+          {/* Angled Orbi Trade flagship podium signboard clear of ribs, kiosk & rover */}
+          <group position={[0.15, 0.72, 3.22]} rotation={[-0.22, 0.14, 0]}>
             {[-0.78, 0.78].map((sx, idx) => (
               <mesh key={`orbi-strut-${idx}`} position={[sx, -0.45, -0.05]} castShadow>
                 <cylinderGeometry args={[0.045, 0.055, 0.72, 8]} />
@@ -599,8 +599,8 @@ export function TradingOutpostZone() {
         <TechPod pos={[4.8, 0, -1.8]} warmAccent="#d29c68" />
         <TechPod pos={[5.4, 0, 1.2]} warmAccent="#9cb0be" />
 
-        {/* Three glowing cyan floor uplight discs around crystal base */}
-        {[[0.4, 2.75], [-3.2, 1.8], [2.4, -2.5]].map(([ux, uz], ui) => (
+        {/* Three glowing cyan floor uplight discs framing projector cleanly */}
+        {[[1.55, 2.55], [-2.75, 2.85], [2.4, -2.5]].map(([ux, uz], ui) => (
           <group key={`uplight-${ui}`} position={[ux, 0.05, uz]}>
             <mesh>
               <cylinderGeometry args={[0.38, 0.44, 0.08, 16]} />
@@ -613,8 +613,8 @@ export function TradingOutpostZone() {
           </group>
         ))}
 
-        {/* Mini live chart terminal kiosk (clear of rover dock at [3.2, 0, 2.6]) */}
-        <group position={[-1.9, 0, 2.95]} rotation={[0, 0.55, 0]}>
+        {/* Mini live chart terminal kiosk (clear of Orbi Trade sign, ribs & rover dock) */}
+        <group position={[-3.65, 0, 1.35]} rotation={[0, 0.65, 0]}>
           <mesh position={[0, 0.45, 0]} castShadow>
             <boxGeometry args={[0.68, 0.9, 0.42]} />
             <meshStandardMaterial color="#8d99a6" map={metalTex.map} roughness={0.45} metalness={0.42} />

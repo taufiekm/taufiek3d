@@ -229,11 +229,84 @@ function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockCluster
   );
 }
 
+// 16 sculpted 3D Moon / Mars impact craters placed in verified-clear open space across the island
+const MOON_CRATERS: { x: number; z: number; r: number; d: number }[] = [
+  { x: -9.2, z: 21.5, r: 1.55, d: 1.0 },
+  { x: 8.8, z: 20.8, r: 1.75, d: 1.1 },
+  { x: -13.5, z: 16.5, r: 1.35, d: 0.9 },
+  { x: 12.8, z: 15.8, r: 1.85, d: 1.1 },
+  { x: -11.2, z: 13.4, r: 1.2, d: 0.85 },
+  { x: 10.5, z: 12.2, r: 1.45, d: 0.95 },
+  { x: -18.8, z: 16.8, r: 1.65, d: 1.0 },
+  { x: 19.2, z: 14.5, r: 1.9, d: 1.1 },
+  { x: -16.2, z: -1.8, r: 1.5, d: 0.95 },
+  { x: -24.2, z: -5.8, r: 1.4, d: 0.9 },
+  { x: -7.4, z: -7.2, r: 1.6, d: 1.0 },
+  { x: 13.2, z: -3.5, r: 2.05, d: 1.15 },
+  { x: 17.8, z: -6.2, r: 1.3, d: 0.85 },
+  { x: 11.6, z: -13.2, r: 1.55, d: 0.95 },
+  { x: -8.8, z: -19.8, r: 1.7, d: 1.05 },
+  { x: 18.6, z: -14.8, r: 1.6, d: 1.0 },
+];
+
+let cachedCraterGeo: THREE.BufferGeometry | null = null;
+function getMoonCraterGeo(): THREE.BufferGeometry {
+  if (cachedCraterGeo) return cachedCraterGeo;
+  const profile = [
+    new THREE.Vector2(0.0, -0.14),
+    new THREE.Vector2(0.32, -0.12),
+    new THREE.Vector2(0.58, -0.05),
+    new THREE.Vector2(0.76, 0.1),
+    new THREE.Vector2(0.92, 0.21),
+    new THREE.Vector2(1.08, 0.16),
+    new THREE.Vector2(1.24, 0.04),
+    new THREE.Vector2(1.38, -0.08),
+  ];
+  const geo = new THREE.LatheGeometry(profile, 32);
+  const pos = geo.attributes.position;
+  const colors: number[] = [];
+  const innerDark = new THREE.Color('#8d5753');
+  const sunlitLip = new THREE.Color('#f0ab8e');
+  const outerBlend = new THREE.Color('#dda087');
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    const z = pos.getZ(i);
+    const rad = Math.hypot(x, z);
+    const ang = Math.atan2(z, x);
+    // Mild organic lumpiness along rim & bowl
+    const wobble = 1 + (Math.sin(ang * 3 + 0.6) * 0.055 + Math.cos(ang * 5 - 1.1) * 0.035) * Math.min(1, rad);
+    x *= wobble;
+    const nz = z * wobble;
+    if (rad > 0.65 && rad < 1.18) {
+      y += Math.sin(ang * 4 + 0.9) * 0.032 + Math.cos(ang * 6) * 0.018;
+    }
+    pos.setXYZ(i, x, y, nz);
+
+    // Blend vertex colors: dark dusty bowl -> sunlit raised lip -> outer terracotta
+    if (rad < 0.72) {
+      tmp.copy(innerDark).lerp(sunlitLip, Math.pow(rad / 0.72, 1.8) * 0.7);
+    } else if (rad < 1.0) {
+      tmp.copy(innerDark).lerp(sunlitLip, 0.7 + ((rad - 0.72) / 0.28) * 0.3);
+    } else {
+      tmp.copy(sunlitLip).lerp(outerBlend, Math.min(1, (rad - 1.0) / 0.38));
+    }
+    colors.push(tmp.r, tmp.g, tmp.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  cachedCraterGeo = geo;
+  return cachedCraterGeo;
+}
+
 export function FloatingIsland() {
   const sandTex = useMemo(() => getSandTextures(), []);
   const rockTex = useMemo(() => getRockTextures(), []);
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
   const rockGeo = useMemo(() => getSculptedRockGeo(), []);
+  const craterGeo = useMemo(() => getMoonCraterGeo(), []);
   const trailCoreMats = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const trailGlowMats = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
 
@@ -279,7 +352,7 @@ export function FloatingIsland() {
           y -= (frac - 0.92) * 14.0;
         }
         topPos.push(x, y, z);
-        topUvs.push(x * 0.05, z * 0.05);
+        topUvs.push(x * 0.065, z * 0.065);
 
         // Subtle vertex color modulation for claymation warmth & lavender edge crevices
         const elev = Math.max(0, Math.min(1, y / 4.2));
@@ -513,19 +586,48 @@ export function FloatingIsland() {
 
   return (
     <group>
-      {/* Main sculpted peach sand terrain with smooth wind-swept clay normal relief */}
+      {/* Main sculpted peach sand terrain with HD lunar regolith micro-craters & normal relief */}
       <mesh geometry={topGeometry} receiveShadow castShadow>
         <meshStandardMaterial
           vertexColors
           map={sandTex.map}
           normalMap={sandTex.normalMap}
-          normalScale={new THREE.Vector2(0.58, 0.58)}
+          normalScale={new THREE.Vector2(0.95, 0.95)}
           roughnessMap={sandTex.roughnessMap}
           roughness={0.88}
           metalness={0.02}
           envMapIntensity={0.68}
         />
       </mesh>
+
+      {/* 16 sculpted 3D Moon / Mars impact craters hugging local terrain slopes */}
+      {MOON_CRATERS.map((c, idx) => {
+        const y = getTerrainHeight(c.x, c.z);
+        const hx = getTerrainHeight(c.x + 0.8, c.z) - getTerrainHeight(c.x - 0.8, c.z);
+        const hz = getTerrainHeight(c.x, c.z + 0.8) - getTerrainHeight(c.x, c.z - 0.8);
+        const tiltZ = -Math.atan2(hx, 1.6);
+        const tiltX = Math.atan2(hz, 1.6);
+        return (
+          <mesh
+            key={`crater-${idx}`}
+            position={[c.x, y - 0.02, c.z]}
+            rotation={[tiltX, idx * 1.15, tiltZ]}
+            scale={[c.r, c.d, c.r]}
+            geometry={craterGeo}
+            receiveShadow
+            castShadow
+          >
+            <meshStandardMaterial
+              vertexColors
+              map={sandTex.map}
+              normalMap={sandTex.normalMap}
+              normalScale={new THREE.Vector2(0.9, 0.9)}
+              roughnessMap={sandTex.roughnessMap}
+              roughness={0.9}
+            />
+          </mesh>
+        );
+      })}
 
       {/* Tapered floating rocky underside with stratified rock normal relief */}
       <mesh geometry={bottomGeometry} receiveShadow>
