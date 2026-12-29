@@ -40,6 +40,16 @@
   border: 1px solid rgba(255, 226, 154, 0.2);
 }
 
+/* Lighter compositor blur on mobile GPUs to prevent flicker over WebGL */
+@media (max-width: 767px) {
+  .glass-panel,
+  .glass-panel-warm,
+  .glass-pill {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
 .custom-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;

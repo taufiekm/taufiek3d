@@ -6,11 +6,12 @@ import { playSoftClick } from '../../utils/sound';
 export function ArrivalOverlay() {
   const hasStarted = usePortfolioStore((s) => s.hasStarted);
   const mode = usePortfolioStore((s) => s.mode);
+  const sceneReady = usePortfolioStore((s) => s.sceneReady);
   const startExploring = usePortfolioStore((s) => s.startExploring);
   const setMode = usePortfolioStore((s) => s.setMode);
   const audioMuted = usePortfolioStore((s) => s.audioMuted);
 
-  if (mode !== '3d' || hasStarted) return null;
+  if (mode !== '3d' || hasStarted || !sceneReady) return null;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-30 flex items-end justify-start p-4 lg:items-center lg:p-12">

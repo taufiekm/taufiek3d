@@ -1,6 +1,8 @@
-import React, { Component } from 'react';
+import React, { Component, useMemo } from 'react';
+import * as THREE from 'three';
 import { Bloom, EffectComposer, N8AO, Vignette } from '@react-three/postprocessing';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
+import { isMobileDevice } from '../../utils/device';
 
 class PostFXErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -24,30 +26,51 @@ class PostFXErrorBoundary extends Component<
 
 export function PostProcessingRig() {
   const highQuality = usePortfolioStore((s) => s.highQuality);
+  const isMobile = useMemo(() => isMobileDevice(), []);
 
   if (!highQuality) return null;
 
   return (
     <PostFXErrorBoundary>
-      <EffectComposer multisampling={0}>
-        {/* Soft lavender-indigo Ambient Occlusion matching claymation shadow bounce */}
-        <N8AO
-          halfRes
-          aoRadius={2.4}
-          intensity={1.75}
-          distanceFalloff={0.85}
-          color="#2e1c47"
-        />
-        {/* Genuine optical Bloom around golden trails, lamps, cyan crystals, and studio glow */}
-        <Bloom
-          mipmapBlur
-          luminanceThreshold={1.06}
-          intensity={0.48}
-          radius={0.68}
-        />
-        {/* Subtle miniature tilt-shift vignette framing */}
-        <Vignette eskil={false} offset={0.24} darkness={0.34} />
-      </EffectComposer>
+      {isMobile ? (
+        // Mobile-safe High FX: omit N8AO depth/normal pass (primary tile-GPU flicker cause)
+        // while keeping Bloom + Vignette in UnsignedByte framebuffer
+        <EffectComposer
+          multisampling={0}
+          stencilBuffer={false}
+          enableNormalPass={false}
+          resolutionScale={0.8}
+          frameBufferType={THREE.UnsignedByteType}
+        >
+          <Bloom
+            mipmapBlur
+            luminanceThreshold={0.84}
+            intensity={0.42}
+            radius={0.62}
+          />
+          <Vignette eskil={false} offset={0.24} darkness={0.32} />
+        </EffectComposer>
+      ) : (
+        <EffectComposer multisampling={0} stencilBuffer={false}>
+          {/* Soft lavender-indigo Ambient Occlusion matching claymation shadow bounce */}
+          <N8AO
+            halfRes
+            aoRadius={2.4}
+            intensity={1.75}
+            distanceFalloff={0.85}
+            color="#2e1c47"
+          />
+          {/* Genuine optical Bloom around golden trails, lamps, cyan crystals, and studio glow */}
+          <Bloom
+            mipmapBlur
+            luminanceThreshold={1.06}
+            intensity={0.48}
+            radius={0.68}
+          />
+          {/* Subtle miniature tilt-shift vignette framing */}
+          <Vignette eskil={false} offset={0.24} darkness={0.34} />
+        </EffectComposer>
+      )}
     </PostFXErrorBoundary>
   );
 }

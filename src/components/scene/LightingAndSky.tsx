@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer, Sparkles, Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import { getRockTextures } from '../../utils/proceduralTextures';
+import { isMobileDevice } from '../../utils/device';
 import { CosmicSpace } from './CosmicSpace';
 
 const AURORA_VERTEX = /* glsl */ `
@@ -55,6 +56,7 @@ const ASTEROIDS: AsteroidSpec[] = [
 ];
 
 export function LightingAndSky() {
+  const isMobile = useMemo(() => isMobileDevice(), []);
   const rockTex = useMemo(() => getRockTextures(), []);
   const auroraMat1 = useMemo(
     () =>
@@ -95,7 +97,7 @@ export function LightingAndSky() {
   const asteroidRefs = useRef<(THREE.Mesh | null)[]>([]);
 
   useFrame((state, delta) => {
-    const t = state.clock.elapsedTime;
+    const t = state.clock.elapsedTime % 1800;
     auroraMat1.uniforms.uTime.value = t;
     auroraMat2.uniforms.uTime.value = t + 4.2;
 
@@ -121,7 +123,7 @@ export function LightingAndSky() {
         intensity={2.25}
         color="#fff0d4"
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={isMobile ? [1024, 1024] : [2048, 2048]}
         shadow-radius={4}
         shadow-camera-left={-46}
         shadow-camera-right={46}
@@ -136,7 +138,7 @@ export function LightingAndSky() {
       <directionalLight position={[10, 12, -28]} intensity={0.54} color="#c4b5fd" />
 
       {/* Procedural studio HDRI environment reflections (no external HDR downloads) */}
-      <Environment resolution={256} frames={1} environmentIntensity={0.62}>
+      <Environment resolution={isMobile ? 128 : 256} frames={1} environmentIntensity={0.62}>
         <Lightformer
           form="ring"
           intensity={2.2}
@@ -175,11 +177,19 @@ export function LightingAndSky() {
       <CosmicSpace />
 
       {/* Crisp deep-space starfield */}
-      <Stars radius={125} depth={45} count={3200} factor={4.0} saturation={0.52} fade speed={0.5} />
+      <Stars
+        radius={125}
+        depth={45}
+        count={isMobile ? 1600 : 3200}
+        factor={4.0}
+        saturation={0.52}
+        fade
+        speed={0.5}
+      />
 
       {/* Ambient warm golden firefly motes & cool aurora dust sparkles */}
       <Sparkles
-        count={85}
+        count={isMobile ? 42 : 85}
         scale={[56, 13, 56]}
         position={[0, 5.5, 0]}
         size={3.4}
@@ -188,7 +198,7 @@ export function LightingAndSky() {
         color="#ffe29a"
       />
       <Sparkles
-        count={52}
+        count={isMobile ? 28 : 52}
         scale={[74, 20, 68]}
         position={[0, 7.5, -4]}
         size={4.0}

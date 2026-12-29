@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getGlowSpriteTexture, getRockTextures } from '../../utils/proceduralTextures';
+import { isMobileDevice } from '../../utils/device';
 
 // 360-degree GLSL Nebula + Milky Way stardust skydome
 const NEBULA_VERT = /* glsl */ `
@@ -255,6 +256,7 @@ const SHOOTING_STARS: ShootingStarSpec[] = [
 ];
 
 export function CosmicSpace() {
+  const isMobile = useMemo(() => isMobileDevice(), []);
   const glowTex = useMemo(() => getGlowSpriteTexture(), []);
   const rockTex = useMemo(() => getRockTextures(), []);
 
@@ -346,7 +348,7 @@ export function CosmicSpace() {
   }, []);
 
   useFrame((state, delta) => {
-    const t = state.clock.elapsedTime;
+    const t = state.clock.elapsedTime % 1800;
     nebulaMat.uniforms.uTime.value = t;
     galaxyMat.uniforms.uTime.value = t;
     rimAuroraMat.uniforms.uTime.value = t;
@@ -386,7 +388,7 @@ export function CosmicSpace() {
     <group>
       {/* 360° swirling nebula + Milky Way skydome */}
       <mesh material={nebulaMat} raycast={() => null}>
-        <sphereGeometry args={[175, 48, 32]} />
+        <sphereGeometry args={[175, isMobile ? 32 : 48, isMobile ? 24 : 32]} />
       </mesh>
 
       {/* Island-hugging translucent teal-violet aurora halo (stunning from top-down & 3/4) */}

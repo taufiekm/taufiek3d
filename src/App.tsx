@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { PortfolioCanvas } from './components/scene/PortfolioCanvas';
 import { TopHud } from './components/ui/TopHud';
+import { LoadingScreen } from './components/ui/LoadingScreen';
 import { ArrivalOverlay } from './components/ui/ArrivalOverlay';
 import { ControlsGuide } from './components/ui/ControlsGuide';
 import { TouchControls } from './components/ui/TouchControls';
@@ -109,6 +110,9 @@ export default function App() {
 
       {/* Minimal Persistent HUD */}
       <TopHud />
+
+      {/* Initial 3D Loading Screen */}
+      <LoadingScreen />
 
       {/* 3D Arrival, Controls Guide (Desktop & Touch), Zone Prompt & Mini-Map */}
       <ArrivalOverlay />

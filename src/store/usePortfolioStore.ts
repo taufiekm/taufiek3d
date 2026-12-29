@@ -18,6 +18,7 @@ interface PortfolioState {
   audioMuted: boolean;
   highQuality: boolean;
   webglFailed: boolean;
+  sceneReady: boolean;
   roverPos: [number, number, number];
   roverHeading: number;
   resetCounter: number;
@@ -37,6 +38,7 @@ interface PortfolioState {
   toggleAudio: () => void;
   toggleHighQuality: () => void;
   setWebglFailed: (failed: boolean) => void;
+  setSceneReady: (ready: boolean) => void;
   setRoverTelemetry: (pos: [number, number, number], heading: number) => void;
   exploreAgain: () => void;
   pendingOpenAfterArrival: boolean;
@@ -56,6 +58,7 @@ export const usePortfolioStore = create<PortfolioState>((set, get) => ({
   audioMuted: false,
   highQuality: true,
   webglFailed: false,
+  sceneReady: false,
   roverPos: [...ZONE_BY_ID.arrival.position] as [number, number, number],
   roverHeading: Math.PI,
   resetCounter: 0,
@@ -165,6 +168,8 @@ export const usePortfolioStore = create<PortfolioState>((set, get) => ({
       webglFailed: failed,
       mode: failed ? 'direct' : get().mode,
     }),
+
+  setSceneReady: (ready) => set({ sceneReady: ready }),
 
   setRoverTelemetry: (pos, heading) => set({ roverPos: pos, roverHeading: heading }),
 

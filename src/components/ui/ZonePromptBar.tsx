@@ -6,19 +6,19 @@ import { playSoftClick } from '../../utils/sound';
 const HUB_TEASERS: { id: ProjectId; title: string; teaser: string; color: string }[] = [
   {
     id: 'trading',
-    title: 'Trading Outpost',
+    title: 'Orbi Trade',
     teaser: 'When everything moves fast, how do you make the right information easier to find?',
     color: '#38e8ff',
   },
   {
     id: 'booking',
-    title: 'Booking Pavilion',
+    title: 'Booka',
     teaser: "What if making a reservation didn't feel like a task?",
     color: '#7dd3fc',
   },
   {
     id: 'pilot',
-    title: 'Pilot Learning Airfield',
+    title: '14daypilot',
     teaser: 'Every pilot starts somewhere. How do you make the next step clear?',
     color: '#f87171',
   },

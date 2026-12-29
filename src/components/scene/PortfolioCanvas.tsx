@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { useProgress } from '@react-three/drei';
 import * as THREE from 'three';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
+import { isMobileDevice } from '../../utils/device';
 import { LightingAndSky } from './LightingAndSky';
 import { FloatingIsland } from './FloatingIsland';
 import { UfoRover } from './UfoRover';
@@ -15,10 +17,32 @@ import { AirfieldZone } from './zones/AirfieldZone';
 import { ObservatoryZone } from './zones/ObservatoryZone';
 import { DesignerStudioZone } from './zones/DesignerStudioZone';
 
+function SceneReadyNotifier() {
+  const framesRef = useRef(0);
+  const doneRef = useRef(false);
+  const idleRef = useRef(0);
+
+  useFrame((_, rawDelta) => {
+    if (doneRef.current) return;
+    const { active } = useProgress.getState();
+    idleRef.current += Math.min(rawDelta, 0.1);
+    if (!active || idleRef.current > 8.5) {
+      framesRef.current += 1;
+      if (framesRef.current >= 4) {
+        doneRef.current = true;
+        usePortfolioStore.getState().setSceneReady(true);
+      }
+    }
+  });
+
+  return null;
+}
+
 export function PortfolioCanvas() {
   const roverRef = useRef<THREE.Group | null>(null);
   const setWebglFailed = usePortfolioStore((s) => s.setWebglFailed);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
+  const isMobile = useMemo(() => isMobileDevice(), []);
 
   useEffect(() => {
     const el = canvasElRef.current;
@@ -32,13 +56,19 @@ export function PortfolioCanvas() {
   }, [setWebglFailed]);
 
   return (
-    <div className="fixed inset-0 h-full w-full touch-none">
+    <div
+      className="fixed inset-0 h-full w-full touch-none bg-[#090c1d]"
+      style={{ isolation: 'isolate', transform: 'translateZ(0)' }}
+    >
       <Canvas
         shadows
-        dpr={[1, 2]}
-        camera={{ position: [3.2, 4.1, 33.6], fov: 44, near: 0.25, far: 320 }}
+        dpr={isMobile ? [1, 1.35] : [1, 2]}
+        camera={{ position: [3.2, 4.1, 33.6], fov: 44, near: 0.6, far: 260 }}
         gl={{
-          antialias: true,
+          antialias: !isMobile,
+          alpha: false,
+          stencil: false,
+          depth: true,
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.06,
           powerPreference: 'high-performance',
@@ -65,8 +95,11 @@ export function PortfolioCanvas() {
         {/* Smooth Damped Arrival / Follow / Showcase Camera */}
         <CameraRig roverRef={roverRef} />
 
-        {/* Phase 1 Post-Processing: N8AO + Real Bloom + Vignette */}
+        {/* Phase 1 Post-Processing: High FX (mobile-safe Bloom + Vignette, desktop adds N8AO) */}
         <PostProcessingRig />
+
+        {/* Marks scene ready after assets finish & initial frames compile */}
+        <SceneReadyNotifier />
       </Canvas>
     </div>
   );
