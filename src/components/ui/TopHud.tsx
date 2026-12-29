@@ -1,5 +1,4 @@
-import { BookOpen, Compass, Layers, Map, Sparkles, Volume2, VolumeX } from 'lucide-react';
-import { SITE_META } from '../../data/portfolioData';
+import { BookOpen, Layers, Map, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import {
   playArrivalChime,
@@ -24,17 +23,8 @@ export function TopHud() {
 
   return (
     <header className="pointer-events-none fixed left-0 right-0 top-0 z-40 flex items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-4">
-      {/* Left: Title + Dual-Path Switch */}
+      {/* Left: Dual-Path Switch */}
       <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-3">
-        <div className="glass-pill hidden items-center gap-2.5 rounded-full px-3.5 py-2 shadow-glass sm:flex">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-300/20 text-amber-200">
-            <Compass className="h-3.5 w-3.5" />
-          </span>
-          <span className="font-display text-xs font-semibold tracking-wide text-amber-50">
-            {SITE_META.title}
-          </span>
-        </div>
-
         <div className="glass-pill flex items-center rounded-full p-0.5 shadow-glass sm:p-1" role="group" aria-label="View mode">
           <button
             type="button"
@@ -71,7 +61,7 @@ export function TopHud() {
         </div>
       </div>
 
-      {/* Right: Journal, Mini-Map, Audio */}
+      {/* Right: Journal, High FX, Audio, Map (aligned above Live Radar) */}
       <div className="pointer-events-auto flex items-center gap-2">
         <button
           type="button"
@@ -89,23 +79,6 @@ export function TopHud() {
             {exploredCount}/3
           </span>
         </button>
-
-        {mode === '3d' && (
-          <button
-            type="button"
-            onClick={() => {
-              playSoftClick(audioMuted);
-              toggleMiniMap();
-            }}
-            className={`glass-pill flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium transition-all hover:border-amber-200/50 ${
-              miniMapOpen ? 'border-amber-200/60 bg-amber-300/20 text-amber-100' : 'text-amber-50/90'
-            }`}
-            title="Mini-Map & Teleport"
-          >
-            <Map className="h-3.5 w-3.5 text-amber-200" />
-            <span className="hidden md:inline">Map</span>
-          </button>
-        )}
 
         {mode === '3d' && (
           <button
@@ -155,6 +128,23 @@ export function TopHud() {
           )}
           <span className="hidden lg:inline">{audioMuted ? 'Sound' : 'SFX On'}</span>
         </button>
+
+        {mode === '3d' && (
+          <button
+            type="button"
+            onClick={() => {
+              playSoftClick(audioMuted);
+              toggleMiniMap();
+            }}
+            className={`glass-pill flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all hover:border-amber-200/50 ${
+              miniMapOpen ? 'border-amber-200/60 bg-amber-300/20 text-amber-100' : 'text-amber-50/90'
+            }`}
+            title="Mini-Map & Teleport"
+          >
+            <Map className="h-3.5 w-3.5 text-amber-200" />
+            <span className="hidden md:inline">Map</span>
+          </button>
+        )}
       </div>
     </header>
   );
