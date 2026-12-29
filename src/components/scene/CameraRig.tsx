@@ -10,7 +10,7 @@ interface CameraRigProps {
 }
 
 export function CameraRig({ roverRef }: CameraRigProps) {
-  const { camera, gl } = useThree();
+  const { camera, gl, size } = useThree();
   const hasStarted = usePortfolioStore((s) => s.hasStarted);
   const openOverlay = usePortfolioStore((s) => s.openOverlay);
 
@@ -97,12 +97,19 @@ export function CameraRig({ roverRef }: CameraRigProps) {
     const delta = Math.min(rawDelta, 0.05);
     const smoothing = 1 - Math.exp(-4.2 * delta);
 
+    const isPortraitMobile = size.width < 768 && size.height > size.width;
+
     if (!hasStarted) {
       // Scene 01 Arrival framing: place the UFO rover clearly on the right half
-      // so the left Arrival overlay card never overlaps it on desktop viewports.
+      // on desktop, or centered in the upper half above the bottom card on mobile.
       const ap = ZONE_BY_ID.arrival.position;
-      desiredCamPos.set(ap[0] + 3.2, 4.1, ap[2] + 7.7);
-      desiredLookAt.set(ap[0] - 2.4, 1.35, ap[2] - 1.9);
+      if (isPortraitMobile) {
+        desiredCamPos.set(ap[0] + 1.4, 4.5, ap[2] + 9.4);
+        desiredLookAt.set(ap[0], 0.1, ap[2] - 0.6);
+      } else {
+        desiredCamPos.set(ap[0] + 3.2, 4.1, ap[2] + 7.7);
+        desiredLookAt.set(ap[0] - 2.4, 1.35, ap[2] - 1.9);
+      }
     } else if (openOverlay !== 'none') {
       // Showcase camera angle when a zone modal/demo is open
       const z = ZONE_BY_ID[openOverlay];
@@ -118,11 +125,15 @@ export function CameraRig({ roverRef }: CameraRigProps) {
       const roverPos = roverRef.current
         ? roverRef.current.position
         : new THREE.Vector3(...ZONE_BY_ID.arrival.position);
-      const dist = distanceRef.current;
+      const dist = isPortraitMobile ? distanceRef.current * 1.15 : distanceRef.current;
       const polar = polarRef.current;
       const az = azimuthRef.current;
 
-      desiredLookAt.set(roverPos.x, roverPos.y + 1.15, roverPos.z);
+      desiredLookAt.set(
+        roverPos.x,
+        isPortraitMobile ? roverPos.y - 0.55 : roverPos.y + 1.15,
+        roverPos.z
+      );
       desiredCamPos.set(
         desiredLookAt.x + Math.sin(az) * Math.sin(polar) * dist,
         desiredLookAt.y + Math.cos(polar) * dist,

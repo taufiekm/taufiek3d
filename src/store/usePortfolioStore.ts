@@ -60,7 +60,7 @@ export const usePortfolioStore = create<PortfolioState>((set, get) => ({
   webglFailed: false,
   sceneReady: false,
   roverPos: [...ZONE_BY_ID.arrival.position] as [number, number, number],
-  roverHeading: Math.PI,
+  roverHeading: 0.35,
   resetCounter: 0,
   pendingOpenAfterArrival: false,
 
