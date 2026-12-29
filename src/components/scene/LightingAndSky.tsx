@@ -1,0 +1,256 @@
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Environment, Lightformer, Sparkles, Stars } from '@react-three/drei';
+import * as THREE from 'three';
+import { getRockTextures } from '../../utils/proceduralTextures';
+import { CosmicSpace } from './CosmicSpace';
+
+const AURORA_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const AURORA_FRAGMENT = /* glsl */ `
+  uniform float uTime;
+  uniform vec3 uColorA;
+  uniform vec3 uColorB;
+  varying vec2 vUv;
+
+  void main() {
+    float wave = sin(vUv.x * 14.0 + uTime * 0.35) * 0.5 + 0.5;
+    float shimmer = sin(vUv.x * 26.0 - uTime * 0.55 + vUv.y * 4.0) * 0.5 + 0.5;
+    float edgeFadeX = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.78, 1.0, vUv.x));
+    float edgeFadeY = smoothstep(0.0, 0.35, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
+    float alpha = edgeFadeX * edgeFadeY * (0.34 + 0.30 * wave) * (0.7 + 0.3 * shimmer);
+    vec3 color = mix(uColorA, uColorB, wave * 0.7 + vUv.y * 0.3);
+    gl_FragColor = vec4(color, alpha * 0.62);
+  }
+`;
+
+interface AsteroidSpec {
+  pos: [number, number, number];
+  scale: [number, number, number];
+  rot: [number, number, number];
+  speed: number;
+  phase: number;
+  color: string;
+}
+
+const ASTEROIDS: AsteroidSpec[] = [
+  { pos: [-41, 4.2, 8], scale: [2.1, 1.5, 1.8], rot: [0.3, 0.6, 0.2], speed: 0.4, phase: 0.2, color: '#9c7d78' },
+  { pos: [-46, 1.5, -2], scale: [1.2, 0.95, 1.05], rot: [0.8, 0.2, 0.5], speed: 0.55, phase: 1.4, color: '#8f726e' },
+  { pos: [-37, 6.4, -18], scale: [2.5, 1.8, 2.1], rot: [0.2, 1.1, 0.3], speed: 0.32, phase: 2.1, color: '#a58478' },
+  { pos: [-27, 7.8, -37], scale: [1.6, 1.2, 1.45], rot: [0.5, 0.4, 0.9], speed: 0.45, phase: 3.1, color: '#967772' },
+  { pos: [40, 5.8, -22], scale: [2.6, 1.85, 2.1], rot: [0.4, 0.8, 0.1], speed: 0.35, phase: 0.9, color: '#a38075' },
+  { pos: [47, 2.2, -7], scale: [1.45, 1.1, 1.3], rot: [0.1, 0.5, 0.7], speed: 0.52, phase: 2.7, color: '#947670' },
+  { pos: [42, -2.2, 15], scale: [1.9, 1.45, 1.65], rot: [0.6, 0.2, 0.4], speed: 0.42, phase: 4.0, color: '#9d7c73' },
+  { pos: [34, -5.8, 28], scale: [1.25, 1.0, 1.15], rot: [0.3, 0.9, 0.2], speed: 0.6, phase: 5.1, color: '#8f706b' },
+  { pos: [-34, -4.8, 26], scale: [1.75, 1.25, 1.45], rot: [0.7, 0.3, 0.5], speed: 0.38, phase: 1.9, color: '#9b7b74' },
+  { pos: [-19, -7.2, 37], scale: [1.15, 0.9, 1.05], rot: [0.4, 1.2, 0.2], speed: 0.48, phase: 3.8, color: '#8e6f6c' },
+  { pos: [20, -6.8, 38], scale: [1.38, 1.1, 1.25], rot: [0.2, 0.6, 0.8], speed: 0.44, phase: 0.5, color: '#967872' },
+  { pos: [3, 10.2, -44], scale: [1.95, 1.45, 1.7], rot: [0.5, 0.1, 0.6], speed: 0.3, phase: 2.3, color: '#a07e74' },
+];
+
+export function LightingAndSky() {
+  const rockTex = useMemo(() => getRockTextures(), []);
+  const auroraMat1 = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uColorA: { value: new THREE.Color('#2dd4bf') },
+          uColorB: { value: new THREE.Color('#818cf8') },
+        },
+        vertexShader: AURORA_VERTEX,
+        fragmentShader: AURORA_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+      }),
+    []
+  );
+
+  const auroraMat2 = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uColorA: { value: new THREE.Color('#38bdf8') },
+          uColorB: { value: new THREE.Color('#a78bfa') },
+        },
+        vertexShader: AURORA_VERTEX,
+        fragmentShader: AURORA_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+      }),
+    []
+  );
+
+  const asteroidRefs = useRef<(THREE.Mesh | null)[]>([]);
+
+  useFrame((state, delta) => {
+    const t = state.clock.elapsedTime;
+    auroraMat1.uniforms.uTime.value = t;
+    auroraMat2.uniforms.uTime.value = t + 4.2;
+
+    ASTEROIDS.forEach((spec, idx) => {
+      const mesh = asteroidRefs.current[idx];
+      if (!mesh) return;
+      mesh.position.y = spec.pos[1] + Math.sin(t * spec.speed + spec.phase) * 0.45;
+      mesh.rotation.y += delta * 0.08 * (idx % 2 === 0 ? 1 : -1);
+      mesh.rotation.x += delta * 0.04;
+    });
+  });
+
+  return (
+    <group>
+      <color attach="background" args={['#090c1d']} />
+      <fogExp2 attach="fog" args={['#11132a', 0.0028]} />
+
+      {/* Balanced claymation lighting rig: warm key + cool teal/lavender fill */}
+      <ambientLight intensity={0.3} color="#ffe8d6" />
+      <hemisphereLight args={['#c2dcff', '#8f6db8', 1.15]} />
+      <directionalLight
+        position={[32, 46, 30]}
+        intensity={2.25}
+        color="#fff0d4"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-radius={4}
+        shadow-camera-left={-46}
+        shadow-camera-right={46}
+        shadow-camera-top={46}
+        shadow-camera-bottom={-46}
+        shadow-camera-near={6}
+        shadow-camera-far={135}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.04}
+      />
+      <directionalLight position={[-26, 16, -20]} intensity={0.78} color="#67e8f9" />
+      <directionalLight position={[10, 12, -28]} intensity={0.54} color="#c4b5fd" />
+
+      {/* Procedural studio HDRI environment reflections (no external HDR downloads) */}
+      <Environment resolution={256} frames={1} environmentIntensity={0.62}>
+        <Lightformer
+          form="ring"
+          intensity={2.2}
+          color="#fff0d4"
+          position={[18, 22, 16]}
+          scale={18}
+          target={[0, 0, 0]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={1.6}
+          color="#67e8f9"
+          position={[-22, 10, -14]}
+          scale={[24, 14, 1]}
+          target={[0, 0, 0]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={1.1}
+          color="#a78bfa"
+          position={[0, -16, 0]}
+          scale={[40, 40, 1]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        />
+        <Lightformer
+          form="circle"
+          intensity={1.3}
+          color="#ffd8a8"
+          position={[16, 8, -24]}
+          scale={16}
+          target={[0, 0, 0]}
+        />
+      </Environment>
+
+      {/* 360° creative nebula, Milky Way, ringed planet, moons, spiral galaxy & comets */}
+      <CosmicSpace />
+
+      {/* Crisp deep-space starfield */}
+      <Stars radius={125} depth={45} count={3200} factor={4.0} saturation={0.52} fade speed={0.5} />
+
+      {/* Ambient warm golden firefly motes & cool aurora dust sparkles */}
+      <Sparkles
+        count={85}
+        scale={[56, 13, 56]}
+        position={[0, 5.5, 0]}
+        size={3.4}
+        speed={0.32}
+        opacity={0.72}
+        color="#ffe29a"
+      />
+      <Sparkles
+        count={52}
+        scale={[74, 20, 68]}
+        position={[0, 7.5, -4]}
+        size={4.0}
+        speed={0.22}
+        opacity={0.55}
+        color="#67e8f9"
+      />
+
+      {/* Surrounding aurora nebula ribbons matching the teal/violet glow in the references */}
+      <mesh
+        position={[0, 7.5, -24]}
+        rotation={[0.28, 0, 0.06]}
+        material={auroraMat1}
+      >
+        <cylinderGeometry args={[48, 52, 24, 64, 1, true, Math.PI * 0.55, Math.PI * 0.9]} />
+      </mesh>
+      <mesh
+        position={[0, 2.5, -4]}
+        rotation={[Math.PI * 0.42, 0.2, -0.15]}
+        material={auroraMat2}
+      >
+        <cylinderGeometry args={[36, 40, 16, 64, 1, true, 0, Math.PI * 2]} />
+      </mesh>
+
+      {/* Soft glowing nebula halo spheres in the far background */}
+      <mesh position={[-38, 12, -48]}>
+        <sphereGeometry args={[18, 24, 24]} />
+        <meshBasicMaterial color="#14b8a6" transparent opacity={0.055} depthWrite={false} />
+      </mesh>
+      <mesh position={[34, 14, -46]}>
+        <sphereGeometry args={[20, 24, 24]} />
+        <meshBasicMaterial color="#8b5cf6" transparent opacity={0.06} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, -14, -22]}>
+        <sphereGeometry args={[26, 24, 24]} />
+        <meshBasicMaterial color="#38bdf8" transparent opacity={0.045} depthWrite={false} />
+      </mesh>
+
+      {/* Floating sculpted asteroid rocks around the island perimeter */}
+      {ASTEROIDS.map((spec, idx) => (
+        <mesh
+          key={idx}
+          ref={(el) => {
+            asteroidRefs.current[idx] = el;
+          }}
+          position={spec.pos}
+          rotation={spec.rot}
+          scale={spec.scale}
+          castShadow
+          receiveShadow
+        >
+          <dodecahedronGeometry args={[1, 1]} />
+          <meshStandardMaterial
+            color={spec.color}
+            map={rockTex.map}
+            bumpMap={rockTex.bumpMap}
+            bumpScale={0.28}
+            roughness={0.9}
+            metalness={0.02}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}

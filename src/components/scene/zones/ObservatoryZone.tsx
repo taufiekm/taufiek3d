@@ -1,0 +1,228 @@
+import { useMemo } from 'react';
+import * as THREE from 'three';
+import { ZONE_BY_ID } from '../../../data/portfolioData';
+import { getTerrainHeight } from '../../../utils/terrain';
+import {
+  getBrushedMetalTextures,
+  getPlasterTextures,
+  getSlateTextures,
+  getStoneBrickTextures,
+  getWoodPlankTextures,
+} from '../../../utils/proceduralTextures';
+import { GlowHalo, LightPool } from '../GlowHalo';
+import { ZoneInteractable } from './ZoneInteractable';
+
+// Clean, plain white-and-grey dome observatories.
+// STRICTLY NO social media icons, NO text signs, NO logos, NO phone numbers.
+function PlainObservatoryDome({
+  pos,
+  withTelescope = false,
+  scale = 1,
+}: {
+  pos: [number, number, number];
+  withTelescope?: boolean;
+  scale?: number;
+}) {
+  const plasterTex = useMemo(() => getPlasterTextures(), []);
+  const metalTex = useMemo(() => getBrushedMetalTextures(), []);
+  const woodTex = useMemo(() => getWoodPlankTextures(), []);
+  return (
+    <group position={pos} scale={scale}>
+      {/* Circular base with soft plaster */}
+      <mesh position={[0, 0.85, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.55, 1.68, 1.7, 28]} />
+        <meshStandardMaterial color="#e6e2dc" map={plasterTex.map} bumpMap={plasterTex.bumpMap} bumpScale={0.11} roughness={0.65} />
+      </mesh>
+      {/* Subtle brushed gold trim band */}
+      <mesh position={[0, 1.72, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[1.56, 0.08, 10, 32]} />
+        <meshStandardMaterial color="#c9a55a" map={metalTex.map} roughness={0.38} metalness={0.48} />
+      </mesh>
+      {/* Clean plain dome with subtle panel seams (zero text/logos) */}
+      <mesh position={[0, 1.72, 0]} castShadow receiveShadow>
+        <sphereGeometry args={[1.54, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
+        <meshStandardMaterial
+          color="#d8dbe0"
+          map={metalTex.map}
+          bumpMap={metalTex.bumpMap}
+          bumpScale={0.07}
+          roughnessMap={metalTex.roughnessMap}
+          roughness={0.48}
+          metalness={0.22}
+        />
+      </mesh>
+      {/* Warm wooden doorway */}
+      <mesh position={[0, 0.62, 1.56]}>
+        <boxGeometry args={[0.68, 1.1, 0.14]} />
+        <meshStandardMaterial
+          color="#b48358"
+          map={woodTex.map}
+          bumpMap={woodTex.bumpMap}
+          bumpScale={0.08}
+          emissive="#f59e0b"
+          emissiveIntensity={0.2}
+          roughness={0.68}
+        />
+      </mesh>
+
+      {withTelescope ? (
+        <group position={[0.2, 2.55, 0.5]} rotation={[-0.65, 0.35, 0]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.32, 0.42, 1.85, 16]} />
+            <meshStandardMaterial color="#b8985c" map={metalTex.map} bumpMap={metalTex.bumpMap} bumpScale={0.06} roughness={0.36} metalness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.96, 0]}>
+            <cylinderGeometry args={[0.36, 0.36, 0.16, 16]} />
+            <meshStandardMaterial color="#d4b572" roughness={0.35} metalness={0.45} />
+          </mesh>
+          <mesh position={[0, 1.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.28, 16]} />
+            <meshStandardMaterial color="#9fd4e8" emissive="#67e8f9" emissiveIntensity={0.7} />
+          </mesh>
+        </group>
+      ) : (
+        <mesh position={[0, 2.25, 1.32]} rotation={[0.22, 0, 0]}>
+          <circleGeometry args={[0.56, 20]} />
+          <meshStandardMaterial color="#a6d2e6" roughness={0.2} metalness={0.25} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+export function ObservatoryZone() {
+  const [x, , z] = ZONE_BY_ID.observatory.position;
+  const y = getTerrainHeight(x, z);
+  const slateTex = useMemo(() => getSlateTextures(), []);
+  const stoneTex = useMemo(() => getStoneBrickTextures(), []);
+
+  return (
+    <group position={[x, y, z]}>
+      <ZoneInteractable zoneId="observatory" radius={6.2} labelY={5.0}>
+        {/* Elevated circular stone deck with carved stone normal relief */}
+        <mesh position={[0, 0.12, 0]} receiveShadow castShadow>
+          <cylinderGeometry args={[5.55, 5.85, 0.24, 48]} />
+          <meshStandardMaterial
+            color="#cfc8c0"
+            map={stoneTex.map}
+            normalMap={stoneTex.normalMap}
+            normalScale={new THREE.Vector2(0.75, 0.75)}
+            roughness={0.82}
+          />
+        </mesh>
+
+        {/* Curved miniature stone balustrade pillars along front & back terrace rim */}
+        {[0.38, 0.62, 0.86, 1.1, 1.34, 2.02, 2.26, 2.5, 2.74, -0.55, -0.85, -1.15, -2.0, -2.3].map((ang, bi) => (
+          <group key={`bal-${bi}`} position={[Math.sin(ang) * 5.28, 0.56, Math.cos(ang) * 5.28]} rotation={[0, ang, 0]}>
+            <mesh castShadow>
+              <cylinderGeometry args={[0.11, 0.13, 0.62, 8]} />
+              <meshStandardMaterial color="#d2c9c0" map={stoneTex.map} roughness={0.82} />
+            </mesh>
+            <mesh position={[0, 0.34, 0]}>
+              <boxGeometry args={[0.3, 0.1, 0.3]} />
+              <meshStandardMaterial color="#dfd8d0" roughness={0.78} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Two miniature brass sighting scopes on east terrace rim (zero text/logos) */}
+        {[[3.1, 4.1], [4.2, 2.7]].map(([sx, sz], si) => (
+          <group key={`scope-${si}`} position={[sx, 0.25, sz]} rotation={[0, -0.6 + si * 0.2, 0]}>
+            <mesh position={[0, 0.45, 0]}>
+              <cylinderGeometry args={[0.04, 0.08, 0.88, 8]} />
+              <meshStandardMaterial color="#6e7682" roughness={0.5} metalness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.92, 0]} rotation={[0.85, 0, 0]}>
+              <cylinderGeometry args={[0.08, 0.12, 0.68, 12]} />
+              <meshStandardMaterial color="#c49a4c" map={stoneTex.map} roughness={0.35} metalness={0.55} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Dark slate celestial star-map plaza */}
+        <mesh position={[0, 0.25, 0]} receiveShadow>
+          <cylinderGeometry args={[4.7, 4.7, 0.06, 48]} />
+          <meshStandardMaterial
+            color="#455061"
+            map={slateTex.map}
+            bumpMap={slateTex.bumpMap}
+            bumpScale={0.1}
+            roughnessMap={slateTex.roughnessMap}
+            roughness={0.72}
+            metalness={0.2}
+          />
+        </mesh>
+        <LightPool position={[0, 0.31, 0]} color="#facc15" radius={4.5} opacity={0.22} />
+
+        {/* Purely geometric golden orbital rings & star nodes (NO text/icons) */}
+        {[1.1, 2.25, 3.45, 4.4].map((r, idx) => (
+          <mesh key={idx} position={[0, 0.29, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[r - 0.06, r, 56]} />
+            <meshStandardMaterial
+              color="#fff0b8"
+              emissive="#facc15"
+              emissiveIntensity={1.55}
+            />
+          </mesh>
+        ))}
+
+        {/* Golden star node dots along the orbital rings */}
+        {[
+          [0, 1.1],
+          [1.6, 1.58],
+          [-2.05, 0.92],
+          [2.85, -1.9],
+          [-2.6, -2.2],
+          [0.5, -3.4],
+          [-1.0, 3.25],
+          [3.15, 1.35],
+        ].map(([sx, sz], idx) => (
+          <mesh key={idx} position={[sx, 0.305, sz]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[idx % 3 === 0 ? 0.2 : 0.13, 14]} />
+            <meshStandardMaterial
+              color="#fff8d6"
+              emissive="#fde047"
+              emissiveIntensity={2.0}
+            />
+          </mesh>
+        ))}
+
+        {/* Two clean, plain white-and-grey dome observatories */}
+        <PlainObservatoryDome pos={[-4.8, 0.1, -0.4]} withTelescope scale={1.08} />
+        <PlainObservatoryDome pos={[4.5, 0.1, 0.8]} scale={0.95} />
+
+        {/* Small stone archway stairs approaching front edge */}
+        <mesh position={[-1.9, -0.45, 5.2]} rotation={[0.45, 0.2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.9, 0.45, 2.2]} />
+          <meshStandardMaterial color="#b8b2ac" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.14} roughness={0.86} />
+        </mesh>
+        <mesh position={[1.9, -0.45, 5.2]} rotation={[0.45, -0.2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.9, 0.45, 2.2]} />
+          <meshStandardMaterial color="#b8b2ac" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.14} roughness={0.86} />
+        </mesh>
+
+        {/* Warm ambient lamps on plaza rim */}
+        {[
+          [-3.8, 3.6],
+          [3.8, 3.4],
+          [-2.8, -3.9],
+          [2.8, -3.9],
+        ].map(([lx, lz], idx) => (
+          <group key={idx} position={[lx, 0.22, lz]}>
+            <mesh position={[0, 0.55, 0]}>
+              <cylinderGeometry args={[0.05, 0.08, 1.1, 8]} />
+              <meshStandardMaterial color="#5c606b" />
+            </mesh>
+            <mesh position={[0, 1.16, 0]}>
+              <sphereGeometry args={[0.14, 12, 12]} />
+              <meshStandardMaterial color="#fff3c4" emissive="#fbbf24" emissiveIntensity={1.9} />
+            </mesh>
+            <GlowHalo position={[0, 1.16, 0]} color="#ffd166" size={1.5} opacity={0.56} />
+          </group>
+        ))}
+
+        <pointLight position={[0, 3.0, 0]} color="#ffe599" intensity={4.0} distance={14} decay={2} />
+      </ZoneInteractable>
+    </group>
+  );
+}
