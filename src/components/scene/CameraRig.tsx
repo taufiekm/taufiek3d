@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../data/portfolioData';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { getTerrainHeight } from '../../utils/terrain';
+import { roverRuntime } from '../../utils/touchInput';
 
 interface CameraRigProps {
   roverRef: React.MutableRefObject<THREE.Group | null>;
@@ -104,8 +105,8 @@ export function CameraRig({ roverRef }: CameraRigProps) {
       // on desktop, or centered in the upper half above the bottom card on mobile.
       const ap = ZONE_BY_ID.arrival.position;
       if (isPortraitMobile) {
-        desiredCamPos.set(ap[0] + 1.4, 4.5, ap[2] + 9.4);
-        desiredLookAt.set(ap[0], 0.1, ap[2] - 0.6);
+        desiredCamPos.set(ap[0] + 1.8, 3.6, ap[2] + 9.4);
+        desiredLookAt.set(ap[0], -1.85, ap[2] - 1.2);
       } else {
         desiredCamPos.set(ap[0] + 3.2, 4.1, ap[2] + 7.7);
         desiredLookAt.set(ap[0] - 2.4, 1.35, ap[2] - 1.9);
@@ -144,6 +145,21 @@ export function CameraRig({ roverRef }: CameraRigProps) {
     camera.position.lerp(desiredCamPos, smoothing);
     lookAtRef.current.lerp(desiredLookAt, smoothing);
     camera.lookAt(lookAtRef.current);
+
+    // Subtle dynamic FOV kick during boost for exhilarating game feel
+    if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
+      const pCam = camera as THREE.PerspectiveCamera;
+      const baseFov = isPortraitMobile ? 47 : 44;
+      const boostKick =
+        hasStarted && openOverlay === 'none' && roverRuntime.boosting && roverRuntime.speedRatio > 0.15
+          ? 5.2
+          : 0;
+      const targetFov = baseFov + boostKick;
+      if (Math.abs(pCam.fov - targetFov) > 0.01) {
+        pCam.fov = THREE.MathUtils.lerp(pCam.fov, targetFov, 1 - Math.exp(-5.5 * delta));
+        pCam.updateProjectionMatrix();
+      }
+    }
   });
 
   return null;

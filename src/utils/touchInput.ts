@@ -4,3 +4,10 @@ export const touchInput = {
   right: 0,
   boost: false,
 };
+
+// Zero-rerender shared rover motion state read by CameraRig (boost FOV) & thruster trail.
+export const roverRuntime = {
+  speedRatio: 0,
+  boosting: false,
+  heading: 0.35,
+};

@@ -34,6 +34,7 @@ export function ControlsGuide() {
   const isS = Boolean(pressed['s'] || pressed['arrowdown']);
   const isD = Boolean(pressed['d'] || pressed['arrowright']);
   const isShift = Boolean(pressed['shift']);
+  const isE = Boolean(pressed['e']);
 
   const keyClass = (active: boolean) =>
     `flex h-7 w-7 items-center justify-center rounded-lg border text-[11px] font-bold transition-all duration-100 ${
@@ -126,6 +127,18 @@ export function ControlsGuide() {
           <span>
             <strong className="text-amber-50">Click zone / Map</strong> auto-fly
           </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-bold transition-all ${
+              isE
+                ? 'border-amber-200 bg-amber-200 text-[#151526] shadow-[0_0_10px_rgba(255,214,117,0.55)]'
+                : 'border-white/20 bg-white/[0.08] text-amber-100'
+            }`}
+          >
+            E
+          </span>
+          <span>Enter nearby zone</span>
         </div>
       </div>
     </aside>

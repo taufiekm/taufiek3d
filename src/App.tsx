@@ -14,10 +14,12 @@ import { ObservatoryOverlay } from './components/ui/ObservatoryOverlay';
 import { DesignerStudioOverlay } from './components/ui/DesignerStudioOverlay';
 import { DirectPortfolioView } from './components/ui/DirectPortfolioView';
 import { usePortfolioStore } from './store/usePortfolioStore';
+import { ZONE_BY_ID } from './data/portfolioData';
 import {
   initAutoAudioUnlock,
   playModalClose,
   playModalOpen,
+  playSoftClick,
   setAmbientEnabled,
   setTabActive,
   updateRoverEngine,
@@ -93,6 +95,33 @@ export default function App() {
         } else {
           closeOverlays();
           toggleMiniMap(false);
+        }
+        return;
+      }
+
+      if (e.key.toLowerCase() === 'e' || e.key === 'Enter') {
+        if (
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLTextAreaElement ||
+          e.target instanceof HTMLButtonElement ||
+          e.target instanceof HTMLAnchorElement
+        ) {
+          return;
+        }
+        const state = usePortfolioStore.getState();
+        if (
+          state.mode === '3d' &&
+          state.hasStarted &&
+          state.openOverlay === 'none' &&
+          !state.journalOpen &&
+          !state.caseStudyProject
+        ) {
+          const zone = ZONE_BY_ID[state.hoveredZone || state.activeZone];
+          if (zone && zone.interactiveOverlay !== 'none') {
+            e.preventDefault();
+            playSoftClick(state.audioMuted);
+            state.openZoneOverlay(zone.interactiveOverlay);
+          }
         }
       }
     };

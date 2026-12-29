@@ -202,6 +202,9 @@ export function ZonePromptBar() {
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-200 px-3.5 py-1.5 text-xs font-semibold text-[#171628] transition-transform hover:scale-[1.03]"
             >
               <span>Enter</span>
+              <kbd className="hidden rounded bg-[#171628]/20 px-1.5 py-0.5 font-mono text-[10px] font-bold sm:inline">
+                E
+              </kbd>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           )}

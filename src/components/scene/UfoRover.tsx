@@ -11,7 +11,7 @@ import {
   playBoostWhoosh,
   updateRoverEngine,
 } from '../../utils/sound';
-import { touchInput } from '../../utils/touchInput';
+import { roverRuntime, touchInput } from '../../utils/touchInput';
 
 // Explicit forward orientation alignment for the Tripo GLB rover mesh.
 // The Tripo GLB nose faces local +X, so -Math.PI / 2 maps it cleanly onto local +Z (direction of travel).
@@ -154,6 +154,113 @@ function TripoUfoRoverMesh() {
   }, [gltf.scene]);
 
   return <primitive object={normalized} />;
+}
+
+const TRAIL_COUNT = 28;
+
+interface TrailParticle {
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  age: number;
+  life: number;
+  size: number;
+}
+
+// Single-draw-call world-space thruster sparks (boost) & warm clay dust puffs (cruise)
+function RoverThrusterTrail({
+  roverRef,
+}: {
+  roverRef: React.MutableRefObject<THREE.Group | null>;
+}) {
+  const meshRef = useRef<THREE.InstancedMesh | null>(null);
+  const spawnTimerRef = useRef(0);
+  const nextIdxRef = useRef(0);
+
+  const particles = useMemo<TrailParticle[]>(
+    () =>
+      Array.from({ length: TRAIL_COUNT }, () => ({
+        pos: new THREE.Vector3(),
+        vel: new THREE.Vector3(),
+        age: 99,
+        life: 0.5,
+        size: 0.2,
+      })),
+    []
+  );
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const colNormal = useMemo(() => new THREE.Color('#f7c694'), []);
+  const colBoost = useMemo(() => new THREE.Color('#38e8ff'), []);
+  const colBoostAlt = useMemo(() => new THREE.Color('#fde047'), []);
+
+  useFrame((_, rawDelta) => {
+    const mesh = meshRef.current;
+    const rover = roverRef.current;
+    if (!mesh || !rover) return;
+
+    const delta = Math.min(rawDelta, 0.05);
+    const { speedRatio, boosting, heading } = roverRuntime;
+
+    if (speedRatio > 0.08) {
+      spawnTimerRef.current += delta;
+      const interval = boosting ? 0.022 : 0.055;
+      if (spawnTimerRef.current >= interval) {
+        spawnTimerRef.current = 0;
+        const p = particles[nextIdxRef.current];
+        const idx = nextIdxRef.current;
+        nextIdxRef.current = (nextIdxRef.current + 1) % TRAIL_COUNT;
+
+        const fx = Math.sin(heading);
+        const fz = Math.cos(heading);
+        const side = (Math.random() - 0.5) * (boosting ? 0.65 : 0.5);
+        p.pos.set(
+          rover.position.x - fx * 0.95 + fz * side,
+          rover.position.y + 0.14 + Math.random() * 0.16,
+          rover.position.z - fz * 0.95 - fx * side
+        );
+        p.vel.set(
+          -fx * (boosting ? 1.8 : 0.6) + (Math.random() - 0.5) * 0.7,
+          0.35 + Math.random() * 0.55,
+          -fz * (boosting ? 1.8 : 0.6) + (Math.random() - 0.5) * 0.7
+        );
+        p.age = 0;
+        p.life = boosting ? 0.42 + Math.random() * 0.18 : 0.52 + Math.random() * 0.22;
+        p.size = boosting ? 1.15 + Math.random() * 0.55 : 0.72 + Math.random() * 0.35;
+
+        if (boosting) {
+          mesh.setColorAt(idx, idx % 2 === 0 ? colBoost : colBoostAlt);
+        } else {
+          mesh.setColorAt(idx, colNormal);
+        }
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    for (let i = 0; i < TRAIL_COUNT; i++) {
+      const p = particles[i];
+      if (p.age < p.life) {
+        p.age += delta;
+        p.pos.addScaledVector(p.vel, delta);
+        const t = Math.min(1, p.age / p.life);
+        const s = p.size * (1 - t);
+        dummy.position.copy(p.pos);
+        dummy.scale.setScalar(s);
+        dummy.rotation.set(t * 2.5 + i, t * 3.1, 0);
+      } else {
+        dummy.position.set(0, -100, 0);
+        dummy.scale.setScalar(0);
+      }
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={meshRef} args={[undefined, undefined, TRAIL_COUNT]} frustumCulled={false}>
+      <icosahedronGeometry args={[0.18, 0]} />
+      <meshBasicMaterial transparent opacity={0.72} depthWrite={false} toneMapped={false} />
+    </instancedMesh>
+  );
 }
 
 export interface RoverControllerProps {
@@ -318,8 +425,11 @@ export function UfoRover({ roverRef }: RoverControllerProps) {
 
     // Smooth forward heading interpolation so front windshield/headlights always face travel direction
     const planarSpeed = Math.hypot(velRef.current.x, velRef.current.z);
+    const speedRatio = Math.min(1, planarSpeed / 12);
+    roverRuntime.speedRatio = speedRatio;
+    roverRuntime.boosting = boosting;
     updateRoverEngine(
-      Math.min(1, planarSpeed / 12),
+      speedRatio,
       boosting,
       hasStarted && !controlsLocked && !store.audioMuted
     );
@@ -327,6 +437,7 @@ export function UfoRover({ roverRef }: RoverControllerProps) {
       const desiredHeading = Math.atan2(velRef.current.x, velRef.current.z);
       headingRef.current = lerpAngle(headingRef.current, desiredHeading, 1 - Math.exp(-6.2 * delta));
     }
+    roverRuntime.heading = headingRef.current;
 
     // Mount rover root at its current store position immediately on frame 0
     if (roverRef.current) {
@@ -357,9 +468,9 @@ export function UfoRover({ roverRef }: RoverControllerProps) {
       mat.emissiveIntensity = boosting ? 2.1 : 1.15;
     }
 
-    // Detect closest zone & throttle telemetry updates for Mini-Map
+    // Detect closest zone & throttle telemetry updates for Live Radar Mini-Map (~12.5 Hz)
     telemetryTimerRef.current += delta;
-    if (telemetryTimerRef.current > 0.14) {
+    if (telemetryTimerRef.current > 0.08) {
       telemetryTimerRef.current = 0;
       store.setRoverTelemetry(
         [posRef.current.x, posRef.current.y, posRef.current.z],
@@ -383,39 +494,44 @@ export function UfoRover({ roverRef }: RoverControllerProps) {
   });
 
   return (
-    <group
-      ref={roverRef}
-      position={[initialState.roverPos[0], initialState.roverPos[1], initialState.roverPos[2]]}
-      rotation={[0, initialState.roverHeading, 0]}
-    >
-      {/* Soft hover glow halo directly under the saucer */}
-      <mesh
-        ref={hoverRingRef}
-        position={[0, -0.14, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
+    <>
+      <group
+        ref={roverRef}
+        position={[initialState.roverPos[0], initialState.roverPos[1], initialState.roverPos[2]]}
+        rotation={[0, initialState.roverHeading, 0]}
       >
-        <ringGeometry args={[0.45, 1.05, 32]} />
-        <meshStandardMaterial
-          color="#ffe394"
-          emissive="#ffd166"
-          emissiveIntensity={1.15}
-          transparent
-          opacity={0.48}
-          depthWrite={false}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
+        {/* Soft hover glow halo directly under the saucer */}
+        <mesh
+          ref={hoverRingRef}
+          position={[0, -0.14, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
+          <ringGeometry args={[0.45, 1.05, 32]} />
+          <meshStandardMaterial
+            color="#ffe394"
+            emissive="#ffd166"
+            emissiveIntensity={1.15}
+            transparent
+            opacity={0.48}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
 
-      <group ref={bodyTiltRef}>
-        {/* Inner yaw group lets us align the GLB forward axis explicitly */}
-        <group rotation={[0, ROVER_YAW_OFFSET, 0]}>
-          <RoverErrorBoundary>
-            <Suspense fallback={<ProceduralFallbackRover />}>
-              <TripoUfoRoverMesh />
-            </Suspense>
-          </RoverErrorBoundary>
+        <group ref={bodyTiltRef}>
+          {/* Inner yaw group lets us align the GLB forward axis explicitly */}
+          <group rotation={[0, ROVER_YAW_OFFSET, 0]}>
+            <RoverErrorBoundary>
+              <Suspense fallback={<ProceduralFallbackRover />}>
+                <TripoUfoRoverMesh />
+              </Suspense>
+            </RoverErrorBoundary>
+          </group>
         </group>
       </group>
-    </group>
+
+      {/* World-space thruster sparks & warm dust trail */}
+      <RoverThrusterTrail roverRef={roverRef} />
+    </>
   );
 }
