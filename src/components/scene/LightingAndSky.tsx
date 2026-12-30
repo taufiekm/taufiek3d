@@ -1,10 +1,11 @@
-import { useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Environment, Lightformer, Sparkles, Stars } from '@react-three/drei';
+import { Environment, Lightformer, Sparkles, Stars, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { getRammedEarthRockTextures } from '../../utils/proceduralTextures';
 import { isMobileDevice } from '../../utils/device';
 import { CosmicSpace } from './CosmicSpace';
+
+const BOULDER_GLB_URL = `${import.meta.env.BASE_URL}models/boulder-01.glb`;
 
 const AURORA_VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -41,23 +42,92 @@ interface AsteroidSpec {
 }
 
 const ASTEROIDS: AsteroidSpec[] = [
-  { pos: [-41, 4.2, 8], scale: [2.1, 1.5, 1.8], rot: [0.3, 0.6, 0.2], speed: 0.4, phase: 0.2, color: '#dfcac2' },
-  { pos: [-46, 1.5, -2], scale: [1.2, 0.95, 1.05], rot: [0.8, 0.2, 0.5], speed: 0.55, phase: 1.4, color: '#d6bfb9' },
-  { pos: [-37, 6.4, -18], scale: [2.5, 1.8, 2.1], rot: [0.2, 1.1, 0.3], speed: 0.32, phase: 2.1, color: '#e5cbc0' },
-  { pos: [-27, 7.8, -37], scale: [1.6, 1.2, 1.45], rot: [0.5, 0.4, 0.9], speed: 0.45, phase: 3.1, color: '#dbc4bc' },
-  { pos: [40, 5.8, -22], scale: [2.6, 1.85, 2.1], rot: [0.4, 0.8, 0.1], speed: 0.35, phase: 0.9, color: '#e3c8bd' },
-  { pos: [47, 2.2, -7], scale: [1.45, 1.1, 1.3], rot: [0.1, 0.5, 0.7], speed: 0.52, phase: 2.7, color: '#d9c2bc' },
-  { pos: [42, -2.2, 15], scale: [1.9, 1.45, 1.65], rot: [0.6, 0.2, 0.4], speed: 0.42, phase: 4.0, color: '#e0c7be' },
-  { pos: [34, -5.8, 28], scale: [1.25, 1.0, 1.15], rot: [0.3, 0.9, 0.2], speed: 0.6, phase: 5.1, color: '#d5bdb8' },
-  { pos: [-34, -4.8, 26], scale: [1.75, 1.25, 1.45], rot: [0.7, 0.3, 0.5], speed: 0.38, phase: 1.9, color: '#dec6be' },
-  { pos: [-19, -7.2, 37], scale: [1.15, 0.9, 1.05], rot: [0.4, 1.2, 0.2], speed: 0.48, phase: 3.8, color: '#d4bdb8' },
-  { pos: [20, -6.8, 38], scale: [1.38, 1.1, 1.25], rot: [0.2, 0.6, 0.8], speed: 0.44, phase: 0.5, color: '#dbc4bc' },
-  { pos: [3, 10.2, -44], scale: [1.95, 1.45, 1.7], rot: [0.5, 0.1, 0.6], speed: 0.3, phase: 2.3, color: '#e2c8be' },
+  { pos: [-41, 4.2, 8], scale: [2.1, 1.5, 1.8], rot: [0.3, 0.6, 0.2], speed: 0.4, phase: 0.2, color: '#f5ccb8' },
+  { pos: [-46, 1.5, -2], scale: [1.2, 0.95, 1.05], rot: [0.8, 0.2, 0.5], speed: 0.55, phase: 1.4, color: '#efc4b2' },
+  { pos: [-37, 6.4, -18], scale: [2.5, 1.8, 2.1], rot: [0.2, 1.1, 0.3], speed: 0.32, phase: 2.1, color: '#ffd8c6' },
+  { pos: [-27, 7.8, -37], scale: [1.6, 1.2, 1.45], rot: [0.5, 0.4, 0.9], speed: 0.45, phase: 3.1, color: '#f2c7b4' },
+  { pos: [40, 5.8, -22], scale: [2.6, 1.85, 2.1], rot: [0.4, 0.8, 0.1], speed: 0.35, phase: 0.9, color: '#fbd2be' },
+  { pos: [47, 2.2, -7], scale: [1.45, 1.1, 1.3], rot: [0.1, 0.5, 0.7], speed: 0.52, phase: 2.7, color: '#f0c4b2' },
+  { pos: [42, -2.2, 15], scale: [1.9, 1.45, 1.65], rot: [0.6, 0.2, 0.4], speed: 0.42, phase: 4.0, color: '#f6ceb9' },
+  { pos: [34, -5.8, 28], scale: [1.25, 1.0, 1.15], rot: [0.3, 0.9, 0.2], speed: 0.6, phase: 5.1, color: '#edc1af' },
+  { pos: [-34, -4.8, 26], scale: [1.75, 1.25, 1.45], rot: [0.7, 0.3, 0.5], speed: 0.38, phase: 1.9, color: '#f4c9b6' },
+  { pos: [-19, -7.2, 37], scale: [1.15, 0.9, 1.05], rot: [0.4, 1.2, 0.2], speed: 0.48, phase: 3.8, color: '#eec3b0' },
+  { pos: [20, -6.8, 38], scale: [1.38, 1.1, 1.25], rot: [0.2, 0.6, 0.8], speed: 0.44, phase: 0.5, color: '#f3c8b5' },
+  { pos: [3, 10.2, -44], scale: [1.95, 1.45, 1.7], rot: [0.5, 0.1, 0.6], speed: 0.3, phase: 2.3, color: '#f9d0bc' },
 ];
+
+function PhotogrammetryAsteroids() {
+  const gltf = useGLTF(BOULDER_GLB_URL);
+  const asteroidRefs = useRef<(THREE.Mesh | null)[]>([]);
+
+  const boulderMesh = useMemo<THREE.Mesh | null>(() => {
+    let found: THREE.Mesh | null = null;
+    gltf.scene.traverse((child) => {
+      if (!found && (child as THREE.Mesh).isMesh) found = child as THREE.Mesh;
+    });
+    return found;
+  }, [gltf.scene]);
+
+  const mats = useMemo(() => {
+    const src = boulderMesh
+      ? (Array.isArray(boulderMesh.material) ? boulderMesh.material[0] : boulderMesh.material) as THREE.MeshStandardMaterial
+      : undefined;
+    return ASTEROIDS.map((spec) =>
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(spec.color),
+        map: src?.map ?? null,
+        normalMap: src?.normalMap ?? null,
+        normalScale: new THREE.Vector2(1.3, 1.3),
+        roughnessMap: src?.roughnessMap ?? null,
+        roughness: 0.92,
+        metalness: 0.02,
+        side: THREE.DoubleSide,
+      })
+    );
+  }, [boulderMesh]);
+
+  useEffect(() => {
+    return () => {
+      mats.forEach((m) => m.dispose());
+    };
+  }, [mats]);
+
+  useFrame((state, delta) => {
+    const t = state.clock.elapsedTime % 1800;
+    ASTEROIDS.forEach((spec, idx) => {
+      const mesh = asteroidRefs.current[idx];
+      if (!mesh) return;
+      mesh.position.y = spec.pos[1] + Math.sin(t * spec.speed + spec.phase) * 0.45;
+      mesh.rotation.y += delta * 0.08 * (idx % 2 === 0 ? 1 : -1);
+      mesh.rotation.x += delta * 0.04;
+    });
+  });
+
+  if (!boulderMesh) return null;
+
+  return (
+    <group>
+      {ASTEROIDS.map((spec, idx) => (
+        <mesh
+          key={idx}
+          ref={(el) => {
+            asteroidRefs.current[idx] = el;
+          }}
+          geometry={boulderMesh.geometry}
+          material={mats[idx]}
+          position={spec.pos}
+          rotation={spec.rot}
+          scale={spec.scale}
+          castShadow
+          receiveShadow
+        />
+      ))}
+    </group>
+  );
+}
 
 export function LightingAndSky() {
   const isMobile = useMemo(() => isMobileDevice(), []);
-  const rockTex = useMemo(() => getRammedEarthRockTextures(), []);
   const auroraMat1 = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -94,20 +164,10 @@ export function LightingAndSky() {
     []
   );
 
-  const asteroidRefs = useRef<(THREE.Mesh | null)[]>([]);
-
-  useFrame((state, delta) => {
+  useFrame((state) => {
     const t = state.clock.elapsedTime % 1800;
     auroraMat1.uniforms.uTime.value = t;
     auroraMat2.uniforms.uTime.value = t + 4.2;
-
-    ASTEROIDS.forEach((spec, idx) => {
-      const mesh = asteroidRefs.current[idx];
-      if (!mesh) return;
-      mesh.position.y = spec.pos[1] + Math.sin(t * spec.speed + spec.phase) * 0.45;
-      mesh.rotation.y += delta * 0.08 * (idx % 2 === 0 ? 1 : -1);
-      mesh.rotation.x += delta * 0.04;
-    });
   });
 
   return (
@@ -245,33 +305,10 @@ export function LightingAndSky() {
         <meshBasicMaterial color="#38bdf8" transparent opacity={0.045} depthWrite={false} />
       </mesh>
 
-      {/* Floating sculpted asteroid rocks around the island perimeter */}
-      {ASTEROIDS.map((spec, idx) => (
-        <mesh
-          key={idx}
-          ref={(el) => {
-            asteroidRefs.current[idx] = el;
-          }}
-          position={spec.pos}
-          rotation={spec.rot}
-          scale={spec.scale}
-          castShadow
-          receiveShadow
-        >
-          <dodecahedronGeometry args={[1, 1]} />
-          <meshStandardMaterial
-            color={spec.color}
-            map={rockTex.map}
-            normalMap={rockTex.normalMap}
-            normalScale={new THREE.Vector2(1.4, 1.4)}
-            roughnessMap={rockTex.roughnessMap}
-            aoMap={rockTex.aoMap}
-            aoMapIntensity={0.8}
-            roughness={0.92}
-            metalness={0.02}
-          />
-        </mesh>
-      ))}
+      {/* Floating photogrammetry asteroid rocks around the island perimeter */}
+      <Suspense fallback={null}>
+        <PhotogrammetryAsteroids />
+      </Suspense>
     </group>
   );
 }

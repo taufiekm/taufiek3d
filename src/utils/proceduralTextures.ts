@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { isMobileDevice } from './device';
 
 export interface ProceduralTextureSet {
-  map: THREE.CanvasTexture;
-  bumpMap: THREE.CanvasTexture;
-  normalMap: THREE.CanvasTexture;
-  roughnessMap: THREE.CanvasTexture;
+  map: THREE.Texture;
+  bumpMap: THREE.Texture;
+  normalMap: THREE.Texture;
+  roughnessMap: THREE.Texture;
+  aoMap?: THREE.Texture;
 }
 
 export interface GroundPbrTextureSet {
@@ -17,10 +18,51 @@ export interface GroundPbrTextureSet {
 
 let cachedRammedEarth: GroundPbrTextureSet | null = null;
 let cachedRammedEarthRock: GroundPbrTextureSet | null = null;
+let cachedAsphalt: GroundPbrTextureSet | null = null;
+let cachedRockyTrail: GroundPbrTextureSet | null = null;
+let cachedRockWall: ProceduralTextureSet | null = null;
 
-function createRammedEarthSet(prefix: string, repeatX: number, repeatY: number): GroundPbrTextureSet {
+function createFullPbrSet(folder: string, repeatX: number, repeatY: number): ProceduralTextureSet {
   const loader = new THREE.TextureLoader();
-  const base = `${import.meta.env.BASE_URL}textures/rammed-earth/`;
+  const base = `${import.meta.env.BASE_URL}textures/${folder}/`;
+  const aniso = isMobileDevice() ? 4 : 8;
+
+  const loadTex = (file: string, isColor: boolean) => {
+    const tex = loader.load(`${base}${file}`);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = aniso;
+    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.channel = 0;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  return {
+    map: loadTex('basecolor.jpg', true),
+    bumpMap: loadTex('disp.jpg', false),
+    normalMap: loadTex('normal.jpg', false),
+    roughnessMap: loadTex('roughness.jpg', false),
+    aoMap: loadTex('ao.jpg', false),
+  };
+}
+
+// Real Poly Haven rock_wall_07 PBR texture set (512px JPEGs) for 14daypilot hangar masonry walls
+export function getRockWallTextures(): ProceduralTextureSet {
+  if (cachedRockWall) return cachedRockWall;
+  cachedRockWall = createFullPbrSet('rock-wall', 1.6, 1.2);
+  return cachedRockWall;
+}
+
+function createPbrSet(
+  folder: string,
+  prefix: string,
+  repeatX: number,
+  repeatY: number
+): GroundPbrTextureSet {
+  const loader = new THREE.TextureLoader();
+  const base = `${import.meta.env.BASE_URL}textures/${folder}/`;
   const aniso = isMobileDevice() ? 4 : 8;
 
   const loadTex = (file: string, isColor: boolean) => {
@@ -46,15 +88,29 @@ function createRammedEarthSet(prefix: string, repeatX: number, repeatY: number):
 // Real Poliigon Rammed Earth PBR texture set with baked cracked hardpan fissures (1024px JPEGs)
 export function getRammedEarthTextures(): GroundPbrTextureSet {
   if (cachedRammedEarth) return cachedRammedEarth;
-  cachedRammedEarth = createRammedEarthSet('', 2.6, 2.6);
+  cachedRammedEarth = createPbrSet('rammed-earth', '', 2.6, 2.6);
   return cachedRammedEarth;
 }
 
 // Fractured sandstone & sedimentary strata variant for mesas, boulders, outcrops, talus & asteroids
 export function getRammedEarthRockTextures(): GroundPbrTextureSet {
   if (cachedRammedEarthRock) return cachedRammedEarthRock;
-  cachedRammedEarthRock = createRammedEarthSet('rock_', 1.6, 1.2);
+  cachedRammedEarthRock = createPbrSet('rammed-earth', 'rock_', 1.6, 1.2);
   return cachedRammedEarthRock;
+}
+
+// Real Poly Haven asphalt_02 PBR texture set (1024px JPEGs) for 14daypilot runway & apron
+export function getAsphaltTextures(): GroundPbrTextureSet {
+  if (cachedAsphalt) return cachedAsphalt;
+  cachedAsphalt = createPbrSet('asphalt', '', 0.38, 0.38);
+  return cachedAsphalt;
+}
+
+// Real Poly Haven rocky_trail_02 PBR texture set with composited organic cracks & gravel AO (1024px JPEGs)
+export function getRockyTrailTextures(): GroundPbrTextureSet {
+  if (cachedRockyTrail) return cachedRockyTrail;
+  cachedRockyTrail = createPbrSet('rocky-trail', '', 3.2, 3.2);
+  return cachedRockyTrail;
 }
 
 // Convert a grayscale height canvas into a true tangent-space RGB Normal Map using a 3x3 Sobel operator
@@ -534,58 +590,10 @@ export function getLavenderTextures(): ProceduralTextureSet {
   return cachedLavender;
 }
 
-// HD 512px speckled volcanic slate/asphalt stone for pads, compass plaza, runway & observatory
+// Real Poly Haven hangar_concrete_floor PBR set (512px JPEGs) for Landing Pad, Compass Plaza & Observatory
 export function getSlateTextures(): ProceduralTextureSet {
   if (cachedSlate) return cachedSlate;
-  const size = 512;
-  const rand = mulberry32(404);
-
-  const [cMap, ctxM] = makeCanvas(size);
-  const [cBump, ctxB] = makeCanvas(size);
-  const [cRough, ctxR] = makeCanvas(size);
-
-  ctxM.fillStyle = '#d2d7e0';
-  ctxM.fillRect(0, 0, size, size);
-  ctxB.fillStyle = '#808080';
-  ctxB.fillRect(0, 0, size, size);
-  ctxR.fillStyle = '#c4c4c4';
-  ctxR.fillRect(0, 0, size, size);
-
-  for (let i = 0; i < 64; i++) {
-    const px = rand() * size;
-    const py = rand() * size;
-    const rad = 24 + rand() * 72;
-    const g = ctxM.createRadialGradient(px, py, 2, px, py, rad);
-    g.addColorStop(
-      0,
-      i % 2 === 0 ? 'rgba(122, 132, 152, 0.18)' : 'rgba(242, 246, 255, 0.16)'
-    );
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctxM.fillStyle = g;
-    ctxM.beginPath();
-    ctxM.arc(px, py, rad, 0, Math.PI * 2);
-    ctxM.fill();
-  }
-
-  for (let i = 0; i < 9000; i++) {
-    const px = rand() * size;
-    const py = rand() * size;
-    const s = 0.9 + rand() * 1.6;
-    const dark = rand() < 0.55;
-    ctxM.fillStyle = dark ? 'rgba(64, 72, 90, 0.26)' : 'rgba(245, 248, 255, 0.22)';
-    ctxM.fillRect(px, py, s, s);
-    ctxB.fillStyle = dark ? 'rgba(62,62,62,0.42)' : 'rgba(202,202,202,0.34)';
-    ctxB.fillRect(px, py, s, s);
-    ctxR.fillStyle = dark ? 'rgba(240,240,240,0.42)' : 'rgba(155,155,155,0.42)';
-    ctxR.fillRect(px, py, s, s);
-  }
-
-  cachedSlate = {
-    map: finalizeTexture(cMap, true, 2, 2),
-    bumpMap: finalizeTexture(cBump, false, 2, 2),
-    normalMap: heightCanvasToNormalTexture(cBump, 2.8, 2, 2),
-    roughnessMap: finalizeTexture(cRough, false, 2, 2),
-  };
+  cachedSlate = createFullPbrSet('hangar-concrete', 3, 3);
   return cachedSlate;
 }
 
@@ -624,8 +632,15 @@ let cachedWater: {
 let cachedAirplane: ProceduralTextureSet | null = null;
 let cachedWindsock: THREE.CanvasTexture | null = null;
 
-// HD 512px hand-sculpted clay / stucco plaster for domes, pods, hangar walls, and tower
+// Real Poly Haven plastered_wall_04 PBR set (512px JPEGs) for domes, pods, ATC tower & clean walls
 export function getPlasterTextures(): ProceduralTextureSet {
+  if (cachedPlaster) return cachedPlaster;
+  cachedPlaster = createFullPbrSet('plaster', 2, 2);
+  return cachedPlaster;
+}
+
+// Legacy procedural plaster fallback preserved below only in unused helpers if ever needed
+function _unusedPlasterStub(): ProceduralTextureSet {
   if (cachedPlaster) return cachedPlaster;
   const size = 512;
   const rand = mulberry32(505);
@@ -685,263 +700,31 @@ export function getPlasterTextures(): ProceduralTextureSet {
   return cachedPlaster;
 }
 
-// High-res 512px brushed satin metal with anisotropic streaks, bevel panel seams, wear & rivets
+// Real Poly Haven metal_plate_02 PBR set (512px JPEGs) for Orbi Trade, trim rings, telescope & framing
 export function getBrushedMetalTextures(): ProceduralTextureSet {
   if (cachedMetal) return cachedMetal;
-  const size = 512;
-  const rand = mulberry32(606);
-  const [cMap, ctxM] = makeCanvas(size);
-  const [cBump, ctxB] = makeCanvas(size);
-  const [cRough, ctxR] = makeCanvas(size);
-
-  ctxM.fillStyle = '#dde2e8';
-  ctxM.fillRect(0, 0, size, size);
-  ctxB.fillStyle = '#808080';
-  ctxB.fillRect(0, 0, size, size);
-  ctxR.fillStyle = '#929292';
-  ctxR.fillRect(0, 0, size, size);
-
-  // Fine horizontal anisotropic brushed grain
-  for (let y = 0; y < size; y++) {
-    const shift = Math.round((rand() - 0.5) * 18);
-    const v = Math.max(185, Math.min(248, 220 + shift));
-    ctxM.fillStyle = `rgb(${v},${Math.min(255, v + 2)},${Math.min(255, v + 6)})`;
-    ctxM.fillRect(0, y, size, 1);
-    const b = Math.max(85, Math.min(175, 128 + shift));
-    ctxB.fillStyle = `rgb(${b},${b},${b})`;
-    ctxB.fillRect(0, y, size, 1);
-    const r = Math.max(105, Math.min(165, 134 - shift));
-    ctxR.fillStyle = `rgb(${r},${r},${r})`;
-    ctxR.fillRect(0, y, size, 1);
-  }
-
-  // Recessed geometric panel seams + subtle metallic edge-wear highlight
-  for (const pos of [128, 256, 384]) {
-    ctxM.strokeStyle = 'rgba(255, 255, 255, 0.34)';
-    ctxM.lineWidth = 2;
-    ctxM.beginPath();
-    ctxM.moveTo(0, pos + 3);
-    ctxM.lineTo(size, pos + 3);
-    ctxM.stroke();
-
-    ctxR.strokeStyle = 'rgb(85, 85, 85)';
-    ctxR.lineWidth = 3;
-    ctxR.beginPath();
-    ctxR.moveTo(0, pos + 3);
-    ctxR.lineTo(size, pos + 3);
-    ctxR.stroke();
-
-    ctxM.strokeStyle = 'rgba(58, 68, 84, 0.34)';
-    ctxM.lineWidth = 3;
-    ctxB.strokeStyle = 'rgba(26, 26, 26, 0.78)';
-    ctxB.lineWidth = 4;
-    ctxR.strokeStyle = 'rgb(230, 230, 230)';
-    ctxR.lineWidth = 4;
-    ctxM.beginPath(); ctxM.moveTo(0, pos); ctxM.lineTo(size, pos); ctxM.stroke();
-    ctxB.beginPath(); ctxB.moveTo(0, pos); ctxB.lineTo(size, pos); ctxB.stroke();
-    ctxR.beginPath(); ctxR.moveTo(0, pos); ctxR.lineTo(size, pos); ctxR.stroke();
-  }
-  ctxM.strokeStyle = 'rgba(58, 68, 84, 0.34)';
-  ctxM.lineWidth = 3;
-  ctxB.strokeStyle = 'rgba(26, 26, 26, 0.78)';
-  ctxB.lineWidth = 4;
-  ctxM.beginPath(); ctxM.moveTo(256, 0); ctxM.lineTo(256, size); ctxM.stroke();
-  ctxB.beginPath(); ctxB.moveTo(256, 0); ctxB.lineTo(256, size); ctxB.stroke();
-
-  // Raised corner rivets along panel joints
-  for (const ry of [24, 112, 144, 240, 272, 368, 400, 488]) {
-    for (const rx of [236, 276, 20, 492]) {
-      ctxM.fillStyle = 'rgba(78, 88, 106, 0.38)';
-      ctxM.beginPath();
-      ctxM.arc(rx, ry, 3.2, 0, Math.PI * 2);
-      ctxM.fill();
-      ctxB.fillStyle = 'rgba(235, 235, 235, 0.84)';
-      ctxB.beginPath();
-      ctxB.arc(rx, ry, 3.2, 0, Math.PI * 2);
-      ctxB.fill();
-      ctxR.fillStyle = 'rgb(90, 90, 90)';
-      ctxR.beginPath();
-      ctxR.arc(rx, ry, 3.2, 0, Math.PI * 2);
-      ctxR.fill();
-    }
-  }
-
-  cachedMetal = {
-    map: finalizeTexture(cMap, true, 1, 1),
-    bumpMap: finalizeTexture(cBump, false, 1, 1),
-    normalMap: heightCanvasToNormalTexture(cBump, 3.0, 1, 1),
-    roughnessMap: finalizeTexture(cRough, false, 1, 1),
-  };
+  cachedMetal = createFullPbrSet('metal-plate', 2, 2);
   return cachedMetal;
 }
 
-// HD 512px parallel corrugated ribbed metal sheet for the Airfield hangar roof
+// Real Poly Haven worn_corrugated_iron PBR set (512px JPEGs) for Airfield hangar curved roof
 export function getCorrugatedRoofTextures(): ProceduralTextureSet {
   if (cachedCorrugated) return cachedCorrugated;
-  const size = 512;
-  const [cMap, ctxM] = makeCanvas(size);
-  const [cBump, ctxB] = makeCanvas(size);
-  const [cRough, ctxR] = makeCanvas(size);
-
-  for (let x = 0; x < size; x++) {
-    const wave = Math.sin((x / size) * Math.PI * 2 * 12);
-    const bright = Math.round(212 + wave * 36);
-    const bVal = Math.round(128 + wave * 102);
-    const rVal = Math.round(136 - wave * 28);
-    ctxM.fillStyle = `rgb(${bright},${Math.min(255, bright + 4)},${Math.min(255, bright + 12)})`;
-    ctxM.fillRect(x, 0, 1, size);
-    ctxB.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
-    ctxB.fillRect(x, 0, 1, size);
-    ctxR.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
-    ctxR.fillRect(x, 0, 1, size);
-  }
-
-  // Crisp cross overlap seam
-  ctxM.fillStyle = 'rgba(28, 46, 72, 0.28)';
-  ctxM.fillRect(0, 252, size, 8);
-  ctxB.fillStyle = 'rgba(34, 34, 34, 0.68)';
-  ctxB.fillRect(0, 252, size, 8);
-  ctxR.fillStyle = 'rgba(220, 220, 220, 0.6)';
-  ctxR.fillRect(0, 252, size, 8);
-
-  cachedCorrugated = {
-    map: finalizeTexture(cMap, true, 2, 1),
-    bumpMap: finalizeTexture(cBump, false, 2, 1),
-    normalMap: heightCanvasToNormalTexture(cBump, 4.6, 2, 1),
-    roughnessMap: finalizeTexture(cRough, false, 2, 1),
-  };
+  cachedCorrugated = createFullPbrSet('corrugated-iron', 3, 2);
   return cachedCorrugated;
 }
 
-// HD 512px warm wood planks with fine grain streaks, recessed joints & staggered seams
+// Real Poly Haven wooden_floor_02 PBR set (512px JPEGs) for Designer Studio deck/stairs & crates/bench
 export function getWoodPlankTextures(): ProceduralTextureSet {
   if (cachedWood) return cachedWood;
-  const size = 512;
-  const rand = mulberry32(707);
-  const [cMap, ctxM] = makeCanvas(size);
-  const [cBump, ctxB] = makeCanvas(size);
-  const [cRough, ctxR] = makeCanvas(size);
-
-  const plankH = 64;
-  for (let p = 0; p < size / plankH; p++) {
-    const y0 = p * plankH;
-    const shade = Math.round((rand() - 0.5) * 28);
-    ctxM.fillStyle = `rgb(${216 + shade},${188 + shade},${158 + shade})`;
-    ctxM.fillRect(0, y0, size, plankH);
-    ctxB.fillStyle = '#929292';
-    ctxB.fillRect(0, y0, size, plankH);
-    ctxR.fillStyle = '#cdcdcd';
-    ctxR.fillRect(0, y0, size, plankH);
-
-    // Organic wood grain lines
-    for (let g = 0; g < 24; g++) {
-      const gy = y0 + 3 + rand() * (plankH - 6);
-      ctxM.strokeStyle = rand() > 0.5 ? 'rgba(130, 82, 46, 0.24)' : 'rgba(248, 226, 198, 0.22)';
-      ctxM.lineWidth = 1.0 + rand() * 1.8;
-      ctxB.strokeStyle = 'rgba(72, 72, 72, 0.32)';
-      ctxB.lineWidth = 1.2;
-      ctxM.beginPath();
-      ctxB.beginPath();
-      for (let x = 0; x <= size; x += 24) {
-        const yy = gy + Math.sin(x * 0.03 + g) * 2.6;
-        if (x === 0) {
-          ctxM.moveTo(x, yy);
-          ctxB.moveTo(x, yy);
-        } else {
-          ctxM.lineTo(x, yy);
-          ctxB.lineTo(x, yy);
-        }
-      }
-      ctxM.stroke();
-      ctxB.stroke();
-    }
-
-    // Horizontal plank bevel seam
-    ctxM.fillStyle = 'rgba(84, 52, 32, 0.48)';
-    ctxM.fillRect(0, y0, size, 4);
-    ctxB.fillStyle = '#202020';
-    ctxB.fillRect(0, y0, size, 5);
-    ctxR.fillStyle = '#f2f2f2';
-    ctxR.fillRect(0, y0, size, 5);
-
-    // Staggered vertical plank joint
-    const jx = ((p * 193 + 80) % (size - 64)) + 32;
-    ctxM.fillStyle = 'rgba(84, 52, 32, 0.42)';
-    ctxM.fillRect(jx, y0, 4, plankH);
-    ctxB.fillStyle = '#242424';
-    ctxB.fillRect(jx, y0, 4, plankH);
-  }
-
-  cachedWood = {
-    map: finalizeTexture(cMap, true, 2, 2),
-    bumpMap: finalizeTexture(cBump, false, 2, 2),
-    normalMap: heightCanvasToNormalTexture(cBump, 3.4, 2, 2),
-    roughnessMap: finalizeTexture(cRough, false, 2, 2),
-  };
+  cachedWood = createFullPbrSet('wood-planks', 2, 2);
   return cachedWood;
 }
 
-// HD 512px miniature carved stone blocks with chiseled mortar recesses & mineral grain
+// Real Poly Haven stone_pavers PBR set (512px JPEGs) for trail curbs, Booka stones, plinths & rings
 export function getStoneBrickTextures(): ProceduralTextureSet {
   if (cachedStone) return cachedStone;
-  const size = 512;
-  const rand = mulberry32(808);
-  const [cMap, ctxM] = makeCanvas(size);
-  const [cBump, ctxB] = makeCanvas(size);
-  const [cRough, ctxR] = makeCanvas(size);
-
-  ctxM.fillStyle = '#9b928b';
-  ctxM.fillRect(0, 0, size, size);
-  ctxB.fillStyle = '#2a2a2a';
-  ctxB.fillRect(0, 0, size, size);
-  ctxR.fillStyle = '#f2f2f2';
-  ctxR.fillRect(0, 0, size, size);
-
-  const rowH = 64;
-  const colW = 128;
-  for (let row = 0; row < size / rowH; row++) {
-    const offset = row % 2 === 0 ? 0 : colW / 2;
-    for (let col = -1; col <= size / colW; col++) {
-      const bx = col * colW + offset + 6;
-      const by = row * rowH + 6;
-      const bw = colW - 12;
-      const bh = rowH - 12;
-      const tone = 212 + Math.round((rand() - 0.5) * 34);
-      ctxM.fillStyle = `rgb(${tone},${tone - 5},${tone - 11})`;
-      ctxM.beginPath();
-      ctxM.roundRect(bx, by, bw, bh, 10);
-      ctxM.fill();
-
-      const bTone = 178 + Math.round((rand() - 0.5) * 38);
-      ctxB.fillStyle = `rgb(${bTone},${bTone},${bTone})`;
-      ctxB.beginPath();
-      ctxB.roundRect(bx, by, bw, bh, 10);
-      ctxB.fill();
-
-      ctxR.fillStyle = '#c4c4c4';
-      ctxR.beginPath();
-      ctxR.roundRect(bx, by, bw, bh, 10);
-      ctxR.fill();
-    }
-  }
-
-  for (let i = 0; i < 3600; i++) {
-    const px = rand() * size;
-    const py = rand() * size;
-    const s = 1.0 + rand() * 1.6;
-    const dark = rand() < 0.5;
-    ctxM.fillStyle = dark ? 'rgba(98,88,82,0.18)' : 'rgba(255,250,245,0.2)';
-    ctxM.fillRect(px, py, s, s);
-    ctxB.fillStyle = dark ? 'rgba(72,72,72,0.26)' : 'rgba(218,218,218,0.24)';
-    ctxB.fillRect(px, py, s, s);
-  }
-
-  cachedStone = {
-    map: finalizeTexture(cMap, true, 2, 1),
-    bumpMap: finalizeTexture(cBump, false, 2, 1),
-    normalMap: heightCanvasToNormalTexture(cBump, 4.0, 2, 1),
-    roughnessMap: finalizeTexture(cRough, false, 2, 1),
-  };
+  cachedStone = createFullPbrSet('stone-pavers', 1.5, 1.5);
   return cachedStone;
 }
 

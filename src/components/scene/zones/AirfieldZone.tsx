@@ -10,7 +10,8 @@ import {
   getCorrugatedRoofTextures,
   getGlowSpriteTexture,
   getPlasterTextures,
-  getSlateTextures,
+  getRockWallTextures,
+  getAsphaltTextures,
   getStoneBrickTextures,
   getWindsockTextures,
   getWoodPlankTextures,
@@ -636,8 +637,9 @@ function NpcStudentOnBench({ position }: { position: [number, number, number] })
 export function AirfieldZone() {
   const [x, , z] = ZONE_BY_ID.pilot.position;
   const y = getTerrainHeight(x, z);
-  const slateTex = useMemo(() => getSlateTextures(), []);
+  const asphaltTex = useMemo(() => getAsphaltTextures(), []);
   const plasterTex = useMemo(() => getPlasterTextures(), []);
+  const rockWallTex = useMemo(() => getRockWallTextures(), []);
   const roofTex = useMemo(() => getCorrugatedRoofTextures(), []);
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
   const woodTex = useMemo(() => getWoodPlankTextures(), []);
@@ -705,27 +707,31 @@ export function AirfieldZone() {
   return (
     <group position={[x, y, z]}>
       <ZoneInteractable zoneId="pilot" radius={6.8} labelY={5.8}>
-        {/* Main dark slate runway */}
+        {/* Main weathered asphalt runway */}
         <group position={[0, 0.08, 1.4]} rotation={[0, -0.32, 0]}>
           <RoundedBox args={[10.8, 0.14, 2.7]} radius={0.04} smoothness={2} receiveShadow>
             <meshStandardMaterial
-              color="#4b5059"
-              map={slateTex.map}
-              bumpMap={slateTex.bumpMap}
-              bumpScale={0.1}
-              roughnessMap={slateTex.roughnessMap}
-              roughness={0.85}
+              color="#dce0e6"
+              map={asphaltTex.map}
+              normalMap={asphaltTex.normalMap}
+              normalScale={new THREE.Vector2(1.25, 1.25)}
+              roughnessMap={asphaltTex.roughnessMap}
+              aoMap={asphaltTex.aoMap}
+              aoMapIntensity={0.75}
+              roughness={0.9}
             />
           </RoundedBox>
           {/* Apron extension toward golden trail */}
           <RoundedBox args={[4.4, 0.14, 2.4]} radius={0.04} smoothness={2} position={[1.4, 0, 2.15]} receiveShadow>
             <meshStandardMaterial
-              color="#4b5059"
-              map={slateTex.map}
-              bumpMap={slateTex.bumpMap}
-              bumpScale={0.1}
-              roughnessMap={slateTex.roughnessMap}
-              roughness={0.85}
+              color="#dce0e6"
+              map={asphaltTex.map}
+              normalMap={asphaltTex.normalMap}
+              normalScale={new THREE.Vector2(1.25, 1.25)}
+              roughnessMap={asphaltTex.roughnessMap}
+              aoMap={asphaltTex.aoMap}
+              aoMapIntensity={0.75}
+              roughness={0.9}
             />
           </RoundedBox>
           {/* Threshold white stripes */}
@@ -837,12 +843,14 @@ export function AirfieldZone() {
           <ContactShadowDecal position={[-2.12, 0.03, 0.24]} radius={0.95} opacity={0.32} />
           <RoundedBox args={[3.4, 1.9, 2.6]} radius={0.14} smoothness={3} position={[0, 0.95, 0]} castShadow receiveShadow>
             <meshStandardMaterial
-              color="#d48c6a"
-              map={plasterTex.map}
-              bumpMap={plasterTex.bumpMap}
-              bumpScale={0.14}
-              roughnessMap={plasterTex.roughnessMap}
-              roughness={0.8}
+              color="#ffe6d6"
+              map={rockWallTex.map}
+              normalMap={rockWallTex.normalMap}
+              normalScale={new THREE.Vector2(1.25, 1.25)}
+              roughnessMap={rockWallTex.roughnessMap}
+              aoMap={rockWallTex.aoMap}
+              aoMapIntensity={0.68}
+              roughness={0.9}
             />
           </RoundedBox>
           {/* Warm lit hangar interior */}
@@ -893,13 +901,15 @@ export function AirfieldZone() {
               <mesh rotation={[0, 0, Math.PI / 2]} castShadow receiveShadow>
                 <cylinderGeometry args={[1.65, 1.65, 2.86, 28, 1, false, 0, Math.PI]} />
                 <meshStandardMaterial
-                  color="#5b88ad"
+                  color="#88b2d4"
                   map={roofTex.map}
                   normalMap={roofTex.normalMap}
-                  normalScale={new THREE.Vector2(0.85, 0.85)}
+                  normalScale={new THREE.Vector2(1.15, 1.15)}
                   roughnessMap={roofTex.roughnessMap}
-                  roughness={0.32}
-                  metalness={0.58}
+                  aoMap={roofTex.aoMap}
+                  aoMapIntensity={0.55}
+                  roughness={0.42}
+                  metalness={0.55}
                   envMapIntensity={1.15}
                   side={THREE.DoubleSide}
                 />
@@ -937,11 +947,13 @@ export function AirfieldZone() {
           <mesh position={[0, 1.75, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.68, 0.92, 3.5, 18]} />
             <meshStandardMaterial
-              color="#d69a7c"
+              color="#e8b496"
               map={plasterTex.map}
-              bumpMap={plasterTex.bumpMap}
-              bumpScale={0.14}
+              normalMap={plasterTex.normalMap}
+              normalScale={new THREE.Vector2(0.85, 0.85)}
               roughnessMap={plasterTex.roughnessMap}
+              aoMap={plasterTex.aoMap}
+              aoMapIntensity={0.5}
               roughness={0.82}
             />
           </mesh>

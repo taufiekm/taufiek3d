@@ -1,16 +1,65 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { RoundedBox } from '@react-three/drei';
+import { RoundedBox, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { getIslandRadiusAtAngle, getTerrainHeight, ISLAND_SCALE } from '../../utils/terrain';
 import {
   getRammedEarthRockTextures,
-  getRammedEarthTextures,
+  getRockyTrailTextures,
   getStoneBrickTextures,
 } from '../../utils/proceduralTextures';
 import { ZONES } from '../../data/portfolioData';
 import { isMobileDevice } from '../../utils/device';
 import { ContactShadowDecal } from './GlowHalo';
+
+const BOULDER_GLB_URL = `${import.meta.env.BASE_URL}models/boulder-01.glb`;
+const STONES_GLB_URL = `${import.meta.env.BASE_URL}models/namaqualand-stones.glb`;
+
+useGLTF.preload(BOULDER_GLB_URL);
+useGLTF.preload(STONES_GLB_URL);
+
+function clonePhotogrammetryMat(raw: THREE.Material | THREE.Material[] | undefined, normalStrength = 1.25): THREE.MeshStandardMaterial {
+  const src = Array.isArray(raw) ? raw[0] : raw;
+  const std = src as THREE.MeshStandardMaterial | undefined;
+  const mat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#ffffff'),
+    map: std?.map ?? null,
+    normalMap: std?.normalMap ?? null,
+    normalScale: new THREE.Vector2(normalStrength, normalStrength),
+    roughnessMap: std?.roughnessMap ?? null,
+    roughness: 0.92,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+    vertexColors: false,
+    envMapIntensity: 0.68,
+  });
+  return mat;
+}
+
+function extractFirstMesh(scene: THREE.Object3D): THREE.Mesh | null {
+  let found: THREE.Mesh | null = null;
+  scene.traverse((child) => {
+    if (!found && (child as THREE.Mesh).isMesh) {
+      found = child as THREE.Mesh;
+    }
+  });
+  return found;
+}
+
+function extractNamedMeshes(scene: THREE.Object3D, names: string[]): THREE.Mesh[] {
+  const byName = new Map<string, THREE.Mesh>();
+  scene.traverse((child) => {
+    if ((child as THREE.Mesh).isMesh) {
+      byName.set(child.name, child as THREE.Mesh);
+    }
+  });
+  const out: THREE.Mesh[] = [];
+  for (const n of names) {
+    const m = byName.get(n);
+    if (m) out.push(m);
+  }
+  return out.length > 0 ? out : Array.from(byName.values());
+}
 
 interface RockClusterSpec {
   pos: [number, number, number];
@@ -184,288 +233,7 @@ function createTrailCurbGeometry(
   return geo;
 }
 
-// Chiseled faceted sandstone boulder geometry with baked top-dust & umber underside vertex colors
-let cachedBoulderGeo: THREE.BufferGeometry | null = null;
-function getChiseledBoulderGeo(): THREE.BufferGeometry {
-  if (cachedBoulderGeo) return cachedBoulderGeo;
-  const geo = new THREE.IcosahedronGeometry(1, 2);
-  const pos = geo.attributes.position;
-
-  const planes: { n: THREE.Vector3; d: number }[] = [
-    { n: new THREE.Vector3(0.18, 0.96, 0.2).normalize(), d: 0.58 },
-    { n: new THREE.Vector3(-0.78, 0.56, 0.26).normalize(), d: 0.67 },
-    { n: new THREE.Vector3(0.84, 0.35, -0.42).normalize(), d: 0.69 },
-    { n: new THREE.Vector3(0.12, 0.28, 0.95).normalize(), d: 0.72 },
-    { n: new THREE.Vector3(-0.45, 0.22, -0.86).normalize(), d: 0.68 },
-    { n: new THREE.Vector3(0.58, -0.62, 0.52).normalize(), d: 0.68 },
-    { n: new THREE.Vector3(-0.15, -0.96, -0.22).normalize(), d: 0.56 },
-    { n: new THREE.Vector3(-0.55, 0.72, -0.42).normalize(), d: 0.69 },
-  ];
-
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.set(pos.getX(i), pos.getY(i), pos.getZ(i));
-    for (const pl of planes) {
-      const dot = v.dot(pl.n);
-      if (dot > pl.d) {
-        v.addScaledVector(pl.n, -(dot - pl.d) * 0.88);
-      }
-    }
-    // Carved diagonal rock split seam for bold faceted silhouette
-    const splitDist = Math.abs(v.x * 0.68 + v.z * 0.52 - v.y * 0.35 - 0.12);
-    if (splitDist < 0.12) {
-      const notch = (1 - splitDist / 0.12);
-      v.multiplyScalar(1 - notch * notch * 0.14);
-    }
-    const chip =
-      Math.sin(v.x * 5.6 + v.z * 3.9) * 0.032 +
-      Math.cos(v.y * 6.8 - v.x * 4.4) * 0.024;
-    v.multiplyScalar(1 + chip);
-    pos.setXYZ(i, v.x, v.y, v.z);
-  }
-  geo.computeVertexNormals();
-
-  const norm = geo.attributes.normal;
-  const colors: number[] = [];
-  const topDust = new THREE.Color('#ffffff');
-  const midStone = new THREE.Color('#faf0e8');
-  const botShadow = new THREE.Color('#c7a496');
-  const tmp = new THREE.Color();
-
-  for (let i = 0; i < norm.count; i++) {
-    const ny = norm.getY(i);
-    if (ny > 0.35) {
-      tmp.copy(midStone).lerp(topDust, Math.min(1, (ny - 0.35) / 0.55) * 0.85);
-    } else if (ny < -0.2) {
-      tmp.copy(midStone).lerp(botShadow, Math.min(1, (-0.2 - ny) / 0.7) * 0.82);
-    } else {
-      tmp.copy(midStone);
-    }
-    colors.push(tmp.r, tmp.g, tmp.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  cachedBoulderGeo = geo;
-  return cachedBoulderGeo;
-}
-
-// Stratified angular canyon mesa geometry with deep stepped ledges, erosion clefts & crevice AO colors
-let cachedMesaGeo: THREE.BufferGeometry | null = null;
-function getStratifiedMesaGeo(): THREE.BufferGeometry {
-  if (cachedMesaGeo) return cachedMesaGeo;
-  const geo = new THREE.DodecahedronGeometry(1, 3);
-  const pos = geo.attributes.position;
-  const indentAmounts = new Float32Array(pos.count);
-  const cleftAngles = [0.65, 2.75, -1.65];
-
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const ang = Math.atan2(z, x);
-
-    // Deeper stepped horizontal sedimentary canyon shelves
-    const shelf = Math.sin(y * 8.5) * 0.085 + Math.sin(y * 17.5 + 0.6) * 0.028;
-    const facet = Math.cos(ang * 5.0 + 0.4) * 0.062 + Math.sin(ang * 3.0 - 0.9) * 0.044;
-
-    // 3 vertical erosion clefts / gullies carved into cliff face
-    let cleft = 0;
-    for (const ca of cleftAngles) {
-      const diff = Math.abs(Math.atan2(Math.sin(ang - ca), Math.cos(ang - ca)));
-      if (diff < 0.28) {
-        const g = 1 - diff / 0.28;
-        cleft = Math.max(cleft, g * g * (0.65 + 0.35 * Math.cos(y * 3.2)));
-      }
-    }
-
-    const flatY = y > 0.60 ? 0.60 + (y - 0.60) * 0.26 : y < -0.64 ? -0.64 + (y + 0.64) * 0.34 : y;
-    const radialScale = 1 + shelf + facet - cleft * 0.16;
-    pos.setXYZ(i, x * radialScale, flatY, z * radialScale);
-    indentAmounts[i] = Math.max(0, -shelf / 0.11) * 0.55 + cleft * 0.65;
-  }
-  geo.computeVertexNormals();
-
-  const norm = geo.attributes.normal;
-  const colors: number[] = [];
-  const ledgeDust = new THREE.Color('#ffffff');
-  const cliffRust = new THREE.Color('#faf0e8');
-  const undercut = new THREE.Color('#b08b7d');
-  const tmp = new THREE.Color();
-
-  for (let i = 0; i < norm.count; i++) {
-    const ny = norm.getY(i);
-    if (ny > 0.38) {
-      tmp.copy(cliffRust).lerp(ledgeDust, Math.min(1, (ny - 0.38) / 0.52) * 0.9);
-    } else if (ny < -0.15) {
-      tmp.copy(cliffRust).lerp(undercut, Math.min(1, (-0.15 - ny) / 0.62) * 0.85);
-    } else {
-      tmp.copy(cliffRust);
-    }
-    const creaseAO = Math.min(0.85, indentAmounts[i]);
-    if (creaseAO > 0.02) {
-      tmp.lerp(undercut, creaseAO * 0.68);
-    }
-    colors.push(tmp.r, tmp.g, tmp.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  cachedMesaGeo = geo;
-  return cachedMesaGeo;
-}
-
-// Flattened chiseled sandstone slab geometry for half-buried cracked rock outcrops
-let cachedRockSlabGeo: THREE.BufferGeometry | null = null;
-function getRockSlabGeo(): THREE.BufferGeometry {
-  if (cachedRockSlabGeo) return cachedRockSlabGeo;
-  const geo = new THREE.IcosahedronGeometry(1, 2);
-  const pos = geo.attributes.position;
-  const v = new THREE.Vector3();
-  const planes: { n: THREE.Vector3; d: number }[] = [
-    { n: new THREE.Vector3(0.05, 0.99, 0.04).normalize(), d: 0.24 },
-    { n: new THREE.Vector3(-0.04, -0.99, -0.05).normalize(), d: 0.26 },
-    { n: new THREE.Vector3(0.86, 0.34, 0.38).normalize(), d: 0.72 },
-    { n: new THREE.Vector3(-0.78, 0.26, 0.56).normalize(), d: 0.7 },
-    { n: new THREE.Vector3(0.22, 0.2, -0.95).normalize(), d: 0.74 },
-  ];
-  for (let i = 0; i < pos.count; i++) {
-    v.set(pos.getX(i), pos.getY(i), pos.getZ(i));
-    v.y *= 0.42;
-    for (const pl of planes) {
-      const dot = v.dot(pl.n);
-      if (dot > pl.d) v.addScaledVector(pl.n, -(dot - pl.d) * 0.9);
-    }
-    const chip = Math.sin(v.x * 6.4 + v.z * 5.2) * 0.04 + Math.cos(v.z * 7.8 - v.x * 4.3) * 0.03;
-    v.x *= 1 + chip;
-    v.z *= 1 + chip;
-    pos.setXYZ(i, v.x, v.y, v.z);
-  }
-  geo.computeVertexNormals();
-  const norm = geo.attributes.normal;
-  const colors: number[] = [];
-  const topCol = new THREE.Color('#fff4ea');
-  const sideCol = new THREE.Color('#ebd5c4');
-  const botCol = new THREE.Color('#b69284');
-  const tmp = new THREE.Color();
-  for (let i = 0; i < norm.count; i++) {
-    const ny = norm.getY(i);
-    if (ny > 0.35) tmp.copy(sideCol).lerp(topCol, Math.min(1, (ny - 0.35) / 0.55));
-    else if (ny < -0.1) tmp.copy(sideCol).lerp(botCol, Math.min(1, (-0.1 - ny) / 0.65));
-    else tmp.copy(sideCol);
-    colors.push(tmp.r, tmp.g, tmp.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  cachedRockSlabGeo = geo;
-  return cachedRockSlabGeo;
-}
-
-function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockClusterSpec) {
-  const isMobile = useMemo(() => isMobileDevice(), []);
-  const groundY = getTerrainHeight(pos[0], pos[2]);
-  const hx = getTerrainHeight(pos[0] + 0.9, pos[2]) - getTerrainHeight(pos[0] - 0.9, pos[2]);
-  const hz = getTerrainHeight(pos[0], pos[2] + 0.9) - getTerrainHeight(pos[0], pos[2] - 0.9);
-  const tiltZ = -Math.atan2(hx, 1.8);
-  const tiltX = Math.atan2(hz, 1.8);
-  const tierColors = ['#ffd4bd', '#ffe0cc', '#ffe9d6', '#fccbb2', '#f7c1a8'];
-  const mesaGeo = useMemo(() => getStratifiedMesaGeo(), []);
-  const rockTex = useMemo(() => getRammedEarthRockTextures(), []);
-  const groundTex = useMemo(() => getRammedEarthTextures(), []);
-
-  const tiers = useMemo(() => {
-    const arr = [];
-    for (let i = 0; i < layers; i++) {
-      const ratio = 1 - i * 0.19;
-      const ox = Math.sin(seed * 3.1 + i * 1.9) * 0.25 * scale;
-      const oz = Math.cos(seed * 2.4 + i * 2.3) * 0.25 * scale;
-      arr.push({
-        y: i * 0.72 * scale + 0.28 * scale,
-        rx: (1.55 * ratio + (i === 0 ? 0.25 : 0)) * scale,
-        ry: 0.56 * scale,
-        rz: (1.35 * ratio + Math.sin(seed + i) * 0.12) * scale,
-        ox,
-        oz,
-        rotY: seed * 0.7 + i * 0.9,
-        color: tierColors[(i + seed) % tierColors.length],
-      });
-    }
-    return arr;
-  }, [layers, scale, seed]);
-
-  return (
-    <group position={[pos[0], groundY - 0.15, pos[2]]}>
-      <ContactShadowDecal
-        position={[0, 0.18, 0]}
-        rotation={[tiltX, 0, tiltZ]}
-        radiusX={2.05 * scale}
-        radiusZ={1.85 * scale}
-        opacity={0.3}
-      />
-      {lavenderBase && (
-        <mesh
-          position={[0, 0.16 * scale, 0]}
-          scale={[2.35 * scale, 0.42 * scale, 2.05 * scale]}
-          geometry={mesaGeo}
-          receiveShadow
-        >
-          <meshStandardMaterial
-            color="#faeee5"
-            map={groundTex.map}
-            normalMap={groundTex.normalMap}
-            normalScale={new THREE.Vector2(0.6, 0.6)}
-            roughnessMap={groundTex.roughnessMap}
-            aoMap={groundTex.aoMap}
-            aoMapIntensity={0.45}
-            roughness={0.92}
-            metalness={0}
-          />
-        </mesh>
-      )}
-      {tiers.map((tier, idx) => (
-        <mesh
-          key={idx}
-          position={[tier.ox, tier.y, tier.oz]}
-          rotation={[0, tier.rotY, 0]}
-          scale={[tier.rx, tier.ry, tier.rz]}
-          geometry={mesaGeo}
-          castShadow
-          receiveShadow
-        >
-          {isMobile ? (
-            <meshStandardMaterial
-              vertexColors
-              color={tier.color}
-              map={rockTex.map}
-              normalMap={rockTex.normalMap}
-              normalScale={new THREE.Vector2(1.55, 1.55)}
-              roughnessMap={rockTex.roughnessMap}
-              aoMap={rockTex.aoMap}
-              aoMapIntensity={0.88}
-              roughness={0.9}
-              metalness={0.02}
-              envMapIntensity={0.68}
-            />
-          ) : (
-            <meshPhysicalMaterial
-              vertexColors
-              color={tier.color}
-              map={rockTex.map}
-              normalMap={rockTex.normalMap}
-              normalScale={new THREE.Vector2(1.55, 1.55)}
-              roughnessMap={rockTex.roughnessMap}
-              aoMap={rockTex.aoMap}
-              aoMapIntensity={0.88}
-              roughness={0.9}
-              metalness={0.02}
-              sheen={0.16}
-              sheenRoughness={0.88}
-              sheenColor="#f5cfa8"
-              envMapIntensity={0.68}
-            />
-          )}
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-// Single-draw-call scatter of Martian talus pebbles clustered around mesa bases & open sand
+// Single-draw-call scatter & canyon mesa helpers
 const TRAIL_EXCLUSION_SEGMENTS: [[number, number], [number, number]][] = [
   [[0, 21.6], [0, 13.23]],
   [[-4.04, 9.46], [-9.2, 10.65]],
@@ -500,128 +268,222 @@ function pointToSegDist(px: number, pz: number, ax: number, az: number, bx: numb
   return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
 }
 
-function TalusPebbleScatter() {
+// Smooth flattened sand-drift talus mound apron under mesa clusters
+let cachedApronGeo: THREE.BufferGeometry | null = null;
+function getApronGeo(): THREE.BufferGeometry {
+  if (cachedApronGeo) return cachedApronGeo;
+  const geo = new THREE.IcosahedronGeometry(1, 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y > 0.45) pos.setY(i, 0.45 + (y - 0.45) * 0.28);
+  }
+  geo.computeVertexNormals();
+  cachedApronGeo = geo;
+  return cachedApronGeo;
+}
+
+// 19 layered canyon mesas built from 1 InstancedMesh draw call of real photogrammetry boulder-01.glb
+function PhotogrammetryMesas() {
+  const gltf = useGLTF(BOULDER_GLB_URL);
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
-  const boulderGeo = useMemo(() => getChiseledBoulderGeo(), []);
-  const rockTex = useMemo(() => getRammedEarthRockTextures(), []);
-  const count = useMemo(() => (isMobileDevice() ? 85 : 165), []);
+  const apronGeo = useMemo(() => getApronGeo(), []);
+  const groundTex = useMemo(() => getRockyTrailTextures(), []);
 
-  const items = useMemo(() => {
-    let seed = 9091;
-    const rand = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
+  const boulderMesh = useMemo(() => extractFirstMesh(gltf.scene), [gltf.scene]);
+  const boulderMat = useMemo(
+    () => clonePhotogrammetryMat(boulderMesh?.material, 1.35),
+    [boulderMesh]
+  );
+
+  useEffect(() => {
+    return () => {
+      boulderMat.dispose();
     };
+  }, [boulderMat]);
 
-    const isClear = (x: number, z: number) => {
-      const ang = Math.atan2(z, x);
-      const maxR = getIslandRadiusAtAngle(ang) - 2.4 * ISLAND_SCALE;
-      if (Math.hypot(x, z) > maxR) return false;
-      for (const zone of ZONES) {
-        const cr = ZONE_CLEAR_RADII[zone.id] ?? 6.5;
-        if (Math.hypot(x - zone.position[0], z - zone.position[2]) < cr) return false;
-      }
-      for (const [[ax, az], [bx, bz]] of TRAIL_EXCLUSION_SEGMENTS) {
-        if (pointToSegDist(x, z, ax, az, bx, bz) < 2.15) return false;
-      }
-      return true;
-    };
+  const { tierInstances, aprons } = useMemo(() => {
+    const tiers: {
+      x: number;
+      y: number;
+      z: number;
+      sx: number;
+      sy: number;
+      sz: number;
+      rx: number;
+      ry: number;
+      rz: number;
+      ci: number;
+    }[] = [];
+    const apr: {
+      x: number;
+      y: number;
+      z: number;
+      tiltX: number;
+      tiltZ: number;
+      scale: number;
+      hasApron: boolean;
+    }[] = [];
 
-    const list: { x: number; y: number; z: number; sx: number; sy: number; sz: number; rx: number; ry: number; rz: number; ci: number }[] = [];
-    const mesaTarget = Math.floor(count * 0.65);
+    for (const cluster of ROCK_CLUSTERS) {
+      const { pos, scale, layers = 4, seed, lavenderBase } = cluster;
+      const groundY = getTerrainHeight(pos[0], pos[2]);
+      const hx = getTerrainHeight(pos[0] + 0.9, pos[2]) - getTerrainHeight(pos[0] - 0.9, pos[2]);
+      const hz = getTerrainHeight(pos[0], pos[2] + 0.9) - getTerrainHeight(pos[0], pos[2] - 0.9);
+      const tiltZ = -Math.atan2(hx, 1.8);
+      const tiltX = Math.atan2(hz, 1.8);
 
-    let attempts = 0;
-    while (list.length < count && attempts < count * 18) {
-      attempts++;
-      let x = 0;
-      let z = 0;
-      if (list.length < mesaTarget) {
-        const mesa = ROCK_CLUSTERS[Math.floor(rand() * ROCK_CLUSTERS.length)];
-        const a = rand() * Math.PI * 2;
-        const dist = (2.1 + rand() * 3.1) * mesa.scale;
-        x = mesa.pos[0] + Math.cos(a) * dist;
-        z = mesa.pos[2] + Math.sin(a) * dist;
-      } else {
-        const a = rand() * Math.PI * 2;
-        const r = Math.sqrt(rand()) * (getIslandRadiusAtAngle(a) - 3.2 * ISLAND_SCALE);
-        x = Math.cos(a) * r;
-        z = Math.sin(a) * r;
-      }
-      if (!isClear(x, z)) continue;
-      const base = 0.14 + Math.pow(rand(), 1.8) * 0.34;
-      list.push({
-        x,
-        y: getTerrainHeight(x, z) + base * 0.24,
-        z,
-        sx: base * (0.85 + rand() * 0.55),
-        sy: base * (0.48 + rand() * 0.35),
-        sz: base * (0.85 + rand() * 0.55),
-        rx: (rand() - 0.5) * 0.45,
-        ry: rand() * Math.PI * 2,
-        rz: (rand() - 0.5) * 0.45,
-        ci: Math.floor(rand() * 4),
+      apr.push({
+        x: pos[0],
+        y: groundY - 0.15,
+        z: pos[2],
+        tiltX,
+        tiltZ,
+        scale,
+        hasApron: Boolean(lavenderBase),
       });
+
+      for (let i = 0; i < layers; i++) {
+        const ratio = 1 - i * 0.16;
+        const ox = Math.sin(seed * 3.1 + i * 1.9) * 0.18 * scale;
+        const oz = Math.cos(seed * 2.4 + i * 2.3) * 0.18 * scale;
+        // Solid vertical overlap (boulder-01 height = 0.98 * sy) so zero gaps ever appear between tiers
+        tiers.push({
+          x: pos[0] + ox,
+          y: groundY - 0.12 + i * 0.50 * scale + 0.34 * scale,
+          z: pos[2] + oz,
+          sx: (2.15 * ratio + (i === 0 ? 0.35 : 0)) * scale,
+          sy: 1.18 * scale,
+          sz: (1.65 * ratio + Math.sin(seed + i) * 0.12) * scale,
+          rx: Math.sin(seed * 1.7 + i * 2.1) * 0.08,
+          ry: seed * 0.75 + i * 1.25,
+          rz: Math.cos(seed * 1.3 + i * 1.6) * 0.08,
+          ci: (i + seed) % 5,
+        });
+      }
     }
-    return list;
-  }, [count]);
+    return { tierInstances: tiers, aprons: apr };
+  }, []);
 
   useEffect(() => {
     const mesh = meshRef.current;
     if (!mesh) return;
     const dummy = new THREE.Object3D();
     const palette = [
-      new THREE.Color('#dcd2cc'),
-      new THREE.Color('#ebc0aa'),
-      new THREE.Color('#f5d2be'),
-      new THREE.Color('#fce2ce'),
+      new THREE.Color('#ffbe9e'),
+      new THREE.Color('#ffcca8'),
+      new THREE.Color('#ffd9b8'),
+      new THREE.Color('#f5ae8c'),
+      new THREE.Color('#eba180'),
     ];
-    for (let i = 0; i < count; i++) {
-      const it = items[i];
-      if (!it) {
-        dummy.position.set(0, -100, 0);
-        dummy.scale.setScalar(0);
-      } else {
-        dummy.position.set(it.x, it.y, it.z);
-        dummy.rotation.set(it.rx, it.ry, it.rz);
-        dummy.scale.set(it.sx, it.sy, it.sz);
-        mesh.setColorAt(i, palette[it.ci]);
-      }
+    for (let i = 0; i < tierInstances.length; i++) {
+      const it = tierInstances[i];
+      dummy.position.set(it.x, it.y, it.z);
+      dummy.rotation.set(it.rx, it.ry, it.rz);
+      dummy.scale.set(it.sx, it.sy, it.sz);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, palette[it.ci]);
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [count, items]);
+  }, [tierInstances]);
+
+  if (!boulderMesh) return null;
 
   return (
-    <instancedMesh
-      ref={meshRef}
-      args={[boulderGeo, undefined, count]}
-      castShadow
-      receiveShadow
-    >
-      <meshStandardMaterial
-        vertexColors
-        map={rockTex.map}
-        normalMap={rockTex.normalMap}
-        normalScale={new THREE.Vector2(1.3, 1.3)}
-        roughnessMap={rockTex.roughnessMap}
-        aoMap={rockTex.aoMap}
-        aoMapIntensity={0.78}
-        roughness={0.92}
+    <group>
+      {aprons.map((a, idx) => (
+        <group key={`apron-${idx}`} position={[a.x, a.y, a.z]}>
+          <ContactShadowDecal
+            position={[0, 0.18, 0]}
+            rotation={[a.tiltX, 0, a.tiltZ]}
+            radiusX={2.05 * a.scale}
+            radiusZ={1.85 * a.scale}
+            opacity={0.32}
+          />
+          {a.hasApron && (
+            <mesh
+              position={[0, -0.04 * a.scale, 0]}
+              scale={[1.55 * a.scale, 0.20 * a.scale, 1.42 * a.scale]}
+              geometry={apronGeo}
+              receiveShadow
+            >
+              <meshStandardMaterial
+                color="#edb594"
+                map={groundTex.map}
+                normalMap={groundTex.normalMap}
+                normalScale={new THREE.Vector2(0.55, 0.55)}
+                roughnessMap={groundTex.roughnessMap}
+                aoMap={groundTex.aoMap}
+                aoMapIntensity={0.45}
+                roughness={0.94}
+                metalness={0}
+                envMapIntensity={0.52}
+              />
+            </mesh>
+          )}
+        </group>
+      ))}
+      <instancedMesh
+        ref={meshRef}
+        args={[boulderMesh.geometry, boulderMat, tierInstances.length]}
+        castShadow
+        receiveShadow
       />
-    </instancedMesh>
+    </group>
   );
 }
 
-// Half-buried flat sedimentary cracked rock slab outcrops breaking up open ground planes
-function CrackedGroundOutcrops() {
+// Scattered boulders (PEBBLES) + half-buried bedrock outcrops rendered as 1 InstancedMesh of boulder-01.glb
+function PhotogrammetryBouldersAndOutcrops() {
+  const gltf = useGLTF(BOULDER_GLB_URL);
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
-  const slabGeo = useMemo(() => getRockSlabGeo(), []);
-  const rockTex = useMemo(() => getRammedEarthRockTextures(), []);
-  const count = useMemo(() => (isMobileDevice() ? 20 : 36), []);
+  const outcropCount = useMemo(() => (isMobileDevice() ? 20 : 36), []);
+
+  const boulderMesh = useMemo(() => extractFirstMesh(gltf.scene), [gltf.scene]);
+  const boulderMat = useMemo(
+    () => clonePhotogrammetryMat(boulderMesh?.material, 1.3),
+    [boulderMesh]
+  );
+
+  useEffect(() => {
+    return () => {
+      boulderMat.dispose();
+    };
+  }, [boulderMat]);
 
   const items = useMemo(() => {
+    const list: {
+      x: number;
+      y: number;
+      z: number;
+      sx: number;
+      sy: number;
+      sz: number;
+      rx: number;
+      ry: number;
+      rz: number;
+      ci: number;
+    }[] = [];
+
+    // All 24 hero pebbles/boulders firmly embedded in the soil (never floating or showing open bottom)
+    PEBBLES.forEach((p, idx) => {
+      list.push({
+        x: p.x,
+        y: getTerrainHeight(p.x, p.z) + p.s * 0.04,
+        z: p.z,
+        sx: p.s * 1.25,
+        sy: p.s * 0.92,
+        sz: p.s * 1.05,
+        rx: (idx % 3 - 1) * 0.08,
+        ry: idx * 1.1,
+        rz: ((idx * 7) % 5 - 2) * 0.06,
+        ci: idx % 4,
+      });
+    });
+
+    // Half-buried flat craggy bedrock outcrops across open plains
     let seed = 4427;
     const rand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -645,82 +507,213 @@ function CrackedGroundOutcrops() {
       return true;
     };
 
-    const list: { x: number; y: number; z: number; sx: number; sy: number; sz: number; rx: number; ry: number; rz: number; ci: number }[] = [];
+    let added = 0;
     let attempts = 0;
-    while (list.length < count && attempts < count * 28) {
+    while (added < outcropCount && attempts < outcropCount * 28) {
       attempts++;
       const a = rand() * Math.PI * 2;
       const r = Math.sqrt(rand()) * (getIslandRadiusAtAngle(a) - 4.0 * ISLAND_SCALE);
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const base = 0.85 + rand() * 0.95;
+      const base = 0.85 + rand() * 0.92;
       if (!isClear(x, z, base * 1.15)) continue;
       const hx = getTerrainHeight(x + 0.8, z) - getTerrainHeight(x - 0.8, z);
       const hz = getTerrainHeight(x, z + 0.8) - getTerrainHeight(x, z - 0.8);
       const tiltZ = -Math.atan2(hx, 1.6);
       const tiltX = Math.atan2(hz, 1.6);
+      const sy = 0.42 + rand() * 0.26;
       list.push({
         x,
-        y: getTerrainHeight(x, z) + 0.03 + rand() * 0.05,
+        y: getTerrainHeight(x, z) - sy * 0.26,
         z,
-        sx: base * (0.95 + rand() * 0.65),
-        sy: 0.42 + rand() * 0.36,
-        sz: base * (0.78 + rand() * 0.55),
-        rx: tiltX + (rand() - 0.5) * 0.06,
+        sx: base * (0.9 + rand() * 0.55),
+        sy,
+        sz: base * (0.76 + rand() * 0.5),
+        rx: tiltX + (rand() - 0.5) * 0.08,
         ry: rand() * Math.PI * 2,
-        rz: tiltZ + (rand() - 0.5) * 0.06,
+        rz: tiltZ + (rand() - 0.5) * 0.08,
         ci: Math.floor(rand() * 4),
       });
+      added++;
     }
     return list;
-  }, [count]);
+  }, [outcropCount]);
 
   useEffect(() => {
     const mesh = meshRef.current;
     if (!mesh) return;
     const dummy = new THREE.Object3D();
     const palette = [
-      new THREE.Color('#eed8ca'),
-      new THREE.Color('#f7dfcc'),
-      new THREE.Color('#e6cfc2'),
-      new THREE.Color('#f2cfb8'),
+      new THREE.Color('#ffcbb0'),
+      new THREE.Color('#ffe0c8'),
+      new THREE.Color('#eec4ae'),
+      new THREE.Color('#f5b89a'),
     ];
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < items.length; i++) {
       const it = items[i];
-      if (!it) {
-        dummy.position.set(0, -100, 0);
-        dummy.scale.setScalar(0);
-      } else {
-        dummy.position.set(it.x, it.y, it.z);
-        dummy.rotation.set(it.rx, it.ry, it.rz);
-        dummy.scale.set(it.sx, it.sy, it.sz);
-        mesh.setColorAt(i, palette[it.ci]);
-      }
+      dummy.position.set(it.x, it.y, it.z);
+      dummy.rotation.set(it.rx, it.ry, it.rz);
+      dummy.scale.set(it.sx, it.sy, it.sz);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, palette[it.ci]);
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [count, items]);
+  }, [items]);
+
+  if (!boulderMesh) return null;
 
   return (
     <instancedMesh
       ref={meshRef}
-      args={[slabGeo, undefined, count]}
+      args={[boulderMesh.geometry, boulderMat, items.length]}
       castShadow
       receiveShadow
-    >
-      <meshStandardMaterial
-        vertexColors
-        map={rockTex.map}
-        normalMap={rockTex.normalMap}
-        normalScale={new THREE.Vector2(1.3, 1.3)}
-        roughnessMap={rockTex.roughnessMap}
-        aoMap={rockTex.aoMap}
-        aoMapIntensity={0.78}
-        roughness={0.92}
-      />
-    </instancedMesh>
+    />
+  );
+}
+
+// 5 real photogrammetry Namaqualand desert stone shapes scattered around mesas & plains
+function PhotogrammetryTalusStones() {
+  const gltf = useGLTF(STONES_GLB_URL);
+  const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
+  const count = useMemo(() => (isMobileDevice() ? 85 : 165), []);
+
+  const stoneMeshes = useMemo(
+    () => extractNamedMeshes(gltf.scene, ['stone_a', 'stone_b', 'stone_c', 'stone_d', 'stone_e']),
+    [gltf.scene]
+  );
+  const sharedMat = useMemo(
+    () => clonePhotogrammetryMat(stoneMeshes[0]?.material, 1.15),
+    [stoneMeshes]
+  );
+
+  useEffect(() => {
+    return () => {
+      sharedMat.dispose();
+    };
+  }, [sharedMat]);
+
+  const buckets = useMemo(() => {
+    const nShapes = Math.max(1, stoneMeshes.length);
+    const out: {
+      x: number;
+      y: number;
+      z: number;
+      sx: number;
+      sy: number;
+      sz: number;
+      rx: number;
+      ry: number;
+      rz: number;
+      ci: number;
+    }[][] = Array.from({ length: nShapes }, () => []);
+
+    let seed = 9091;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    const isClear = (x: number, z: number) => {
+      const ang = Math.atan2(z, x);
+      const maxR = getIslandRadiusAtAngle(ang) - 2.4 * ISLAND_SCALE;
+      if (Math.hypot(x, z) > maxR) return false;
+      for (const zone of ZONES) {
+        const cr = ZONE_CLEAR_RADII[zone.id] ?? 6.5;
+        if (Math.hypot(x - zone.position[0], z - zone.position[2]) < cr) return false;
+      }
+      for (const [[ax, az], [bx, bz]] of TRAIL_EXCLUSION_SEGMENTS) {
+        if (pointToSegDist(x, z, ax, az, bx, bz) < 2.15) return false;
+      }
+      return true;
+    };
+
+    const mesaTarget = Math.floor(count * 0.65);
+    let total = 0;
+    let attempts = 0;
+    while (total < count && attempts < count * 18) {
+      attempts++;
+      let x = 0;
+      let z = 0;
+      if (total < mesaTarget) {
+        const mesa = ROCK_CLUSTERS[Math.floor(rand() * ROCK_CLUSTERS.length)];
+        const a = rand() * Math.PI * 2;
+        const dist = (2.1 + rand() * 3.1) * mesa.scale;
+        x = mesa.pos[0] + Math.cos(a) * dist;
+        z = mesa.pos[2] + Math.sin(a) * dist;
+      } else {
+        const a = rand() * Math.PI * 2;
+        const r = Math.sqrt(rand()) * (getIslandRadiusAtAngle(a) - 3.2 * ISLAND_SCALE);
+        x = Math.cos(a) * r;
+        z = Math.sin(a) * r;
+      }
+      if (!isClear(x, z)) continue;
+      const base = 0.28 + Math.pow(rand(), 1.6) * 0.56;
+      const bucketIdx = total % nShapes;
+      out[bucketIdx].push({
+        x,
+        y: getTerrainHeight(x, z) + base * 0.04,
+        z,
+        sx: base * (0.9 + rand() * 0.4),
+        sy: base * (0.9 + rand() * 0.35),
+        sz: base * (0.9 + rand() * 0.4),
+        rx: (rand() - 0.5) * 0.22,
+        ry: rand() * Math.PI * 2,
+        rz: (rand() - 0.5) * 0.22,
+        ci: Math.floor(rand() * 4),
+      });
+      total++;
+    }
+    return out;
+  }, [count, stoneMeshes.length]);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+    const palette = [
+      new THREE.Color('#f5cbb4'),
+      new THREE.Color('#ffe0c8'),
+      new THREE.Color('#e6c6b4'),
+      new THREE.Color('#f0bfa4'),
+    ];
+    buckets.forEach((items, bIdx) => {
+      const mesh = meshRefs.current[bIdx];
+      if (!mesh) return;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        dummy.position.set(it.x, it.y, it.z);
+        dummy.rotation.set(it.rx, it.ry, it.rz);
+        dummy.scale.set(it.sx, it.sy, it.sz);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        mesh.setColorAt(i, palette[it.ci]);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    });
+  }, [buckets]);
+
+  if (stoneMeshes.length === 0) return null;
+
+  return (
+    <group>
+      {stoneMeshes.map((m, idx) => {
+        const items = buckets[idx];
+        if (!items || items.length === 0) return null;
+        return (
+          <instancedMesh
+            key={m.name || idx}
+            ref={(el) => {
+              meshRefs.current[idx] = el;
+            }}
+            args={[m.geometry, sharedMat, items.length]}
+            castShadow
+            receiveShadow
+          />
+        );
+      })}
+    </group>
   );
 }
 
@@ -827,9 +820,9 @@ function getMoonCraterGeo(): THREE.BufferGeometry {
   const pos = geo.attributes.position;
   const uv = geo.attributes.uv;
   const colors: number[] = [];
-  const innerDark = new THREE.Color('#b58c7e');
-  const sunlitLip = new THREE.Color('#fff6ee');
-  const outerBlend = new THREE.Color('#faeee5');
+  const innerDark = new THREE.Color('#b87d66');
+  const sunlitLip = new THREE.Color('#ffe5cf');
+  const outerBlend = new THREE.Color('#ffe0c8');
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -866,10 +859,9 @@ function getMoonCraterGeo(): THREE.BufferGeometry {
 }
 
 export function FloatingIsland() {
-  const groundTex = useMemo(() => getRammedEarthTextures(), []);
+  const groundTex = useMemo(() => getRockyTrailTextures(), []);
   const rockTex = useMemo(() => getRammedEarthRockTextures(), []);
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
-  const boulderGeo = useMemo(() => getChiseledBoulderGeo(), []);
   const craterGeo = useMemo(() => getMoonCraterGeo(), []);
   const trailCoreMats = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const trailGlowMats = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
@@ -919,10 +911,10 @@ export function FloatingIsland() {
     const topColors: number[] = [];
     const topIndices: number[] = [];
 
-    const peachColor = new THREE.Color('#fff6ee');
-    const warmSand = new THREE.Color('#f7e6d8');
-    const ridgeCoral = new THREE.Color('#edd2c0');
-    const edgeDust = new THREE.Color('#d8bfb4');
+    const peachColor = new THREE.Color('#ffe0c8');
+    const warmSand = new THREE.Color('#f7cba8');
+    const ridgeCoral = new THREE.Color('#eeb692');
+    const edgeDust = new THREE.Color('#daa68c');
     const tmpColor = new THREE.Color();
 
     topColors.push(peachColor.r, peachColor.g, peachColor.b);
@@ -1146,19 +1138,20 @@ export function FloatingIsland() {
 
   return (
     <group>
-      {/* Main terrain with Poliigon Rammed Earth PBR maps & baked cracks */}
+      {/* Main terrain with Poly Haven rocky_trail_02 PBR maps + baked cracks */}
       <mesh geometry={topGeometry} receiveShadow castShadow>
         <meshStandardMaterial
           vertexColors
+          color="#ffdcc4"
           map={groundTex.map}
           normalMap={groundTex.normalMap}
           normalScale={new THREE.Vector2(1.45, 1.45)}
           roughnessMap={groundTex.roughnessMap}
           aoMap={groundTex.aoMap}
-          aoMapIntensity={0.85}
-          roughness={0.9}
+          aoMapIntensity={0.82}
+          roughness={0.92}
           metalness={0.02}
-          envMapIntensity={0.62}
+          envMapIntensity={0.52}
         />
       </mesh>
 
@@ -1183,13 +1176,15 @@ export function FloatingIsland() {
           >
             <meshStandardMaterial
               vertexColors
+              color="#ffdcc4"
               map={groundTex.map}
               normalMap={groundTex.normalMap}
               normalScale={new THREE.Vector2(1.2, 1.2)}
               roughnessMap={groundTex.roughnessMap}
               aoMap={groundTex.aoMap}
-              aoMapIntensity={0.8}
+              aoMapIntensity={0.78}
               roughness={0.92}
+              envMapIntensity={0.52}
             />
           </mesh>
         );
@@ -1210,10 +1205,10 @@ export function FloatingIsland() {
         />
       </mesh>
 
-      {/* Layered coral-terracotta rock ridges & lavender shadow mounds */}
-      {ROCK_CLUSTERS.map((cluster, idx) => (
-        <LayeredMesa key={idx} {...cluster} />
-      ))}
+      {/* Real Poly Haven photogrammetry canyon mesas (single InstancedMesh) */}
+      <Suspense fallback={null}>
+        <PhotogrammetryMesas />
+      </Suspense>
 
       {/* Glowing golden energy trails with animated shimmer & additive halo strip */}
       {trails.map((trail, idx) => (
@@ -1280,34 +1275,11 @@ export function FloatingIsland() {
         </RoundedBox>
       ))}
 
-      {/* Scattered chiseled sandstone boulders with baked top-dust shading */}
-      {PEBBLES.map((p, idx) => (
-        <mesh
-          key={idx}
-          position={[p.x, getTerrainHeight(p.x, p.z) + p.s * 0.28, p.z]}
-          rotation={[idx * 0.3, idx * 1.1, idx * 0.2]}
-          scale={[p.s * 1.2, p.s * 0.78, p.s]}
-          geometry={boulderGeo}
-          castShadow
-          receiveShadow
-        >
-          <meshStandardMaterial
-            vertexColors
-            color={p.c}
-            map={rockTex.map}
-            normalMap={rockTex.normalMap}
-            normalScale={new THREE.Vector2(1.3, 1.3)}
-            roughnessMap={rockTex.roughnessMap}
-            aoMap={rockTex.aoMap}
-            aoMapIntensity={0.78}
-            roughness={0.92}
-          />
-        </mesh>
-      ))}
-
-      {/* Single-draw-call Martian talus pebble scatter & half-buried cracked rock slab outcrops */}
-      <TalusPebbleScatter />
-      <CrackedGroundOutcrops />
+      {/* Real Poly Haven photogrammetry boulders, outcrops & 5-shape Namaqualand desert stones */}
+      <Suspense fallback={null}>
+        <PhotogrammetryBouldersAndOutcrops />
+        <PhotogrammetryTalusStones />
+      </Suspense>
 
       {/* Stylized miniature desert grass tufts along trails and rock edges */}
       {[
