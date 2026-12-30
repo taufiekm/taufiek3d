@@ -1,14 +1,14 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { getIslandRadiusAtAngle, getTerrainHeight, ISLAND_SCALE } from '../../utils/terrain';
 import {
-  getLavenderTextures,
   getRockTextures,
   getSandTextures,
   getStoneBrickTextures,
 } from '../../utils/proceduralTextures';
+import { ZONES } from '../../data/portfolioData';
 import { isMobileDevice } from '../../utils/device';
 import { ContactShadowDecal } from './GlowHalo';
 
@@ -49,30 +49,30 @@ const ROCK_CLUSTERS: RockClusterSpec[] = [
 ];
 
 const PEBBLES: { x: number; z: number; s: number; c: string }[] = [
-  { x: -4.2 * ISLAND_SCALE, z: 19.2 * ISLAND_SCALE, s: 0.5, c: '#c8a596' },
-  { x: -5.6 * ISLAND_SCALE, z: 17.4 * ISLAND_SCALE, s: 0.34, c: '#b89bb8' },
-  { x: 4.5 * ISLAND_SCALE, z: 18.8 * ISLAND_SCALE, s: 0.54, c: '#c7a495' },
-  { x: 6.1 * ISLAND_SCALE, z: 16.2 * ISLAND_SCALE, s: 0.36, c: '#d89b84' },
-  { x: -7.8 * ISLAND_SCALE, z: 10.6 * ISLAND_SCALE, s: 0.44, c: '#c9a394' },
-  { x: 7.4 * ISLAND_SCALE, z: 11.4 * ISLAND_SCALE, s: 0.48, c: '#b494cb' },
-  { x: -8.6 * ISLAND_SCALE, z: 4.2 * ISLAND_SCALE, s: 0.42, c: '#c69e90' },
-  { x: 8.8 * ISLAND_SCALE, z: 0.8 * ISLAND_SCALE, s: 0.38, c: '#d48d75' },
-  { x: -4.8 * ISLAND_SCALE, z: 13.8 * ISLAND_SCALE, s: 0.32, c: '#a486ce' },
-  { x: 4.1 * ISLAND_SCALE, z: 12.6 * ISLAND_SCALE, s: 0.3, c: '#c7a596' },
-  { x: -11.4 * ISLAND_SCALE, z: 9.8 * ISLAND_SCALE, s: 0.46, c: '#b595c9' },
-  { x: 11.2 * ISLAND_SCALE, z: 9.5 * ISLAND_SCALE, s: 0.52, c: '#cf9680' },
-  { x: -19.2 * ISLAND_SCALE, z: 10.2 * ISLAND_SCALE, s: 0.48, c: '#d48f78' },
-  { x: 19.4 * ISLAND_SCALE, z: 8.2 * ISLAND_SCALE, s: 0.42, c: '#b897c8' },
-  { x: -16.8 * ISLAND_SCALE, z: -4.2 * ISLAND_SCALE, s: 0.46, c: '#a88cd0' },
-  { x: 12.6 * ISLAND_SCALE, z: -5.4 * ISLAND_SCALE, s: 0.48, c: '#b894cf' },
-  { x: -5.8 * ISLAND_SCALE, z: -13.6 * ISLAND_SCALE, s: 0.4, c: '#c8a394' },
-  { x: 8.2 * ISLAND_SCALE, z: -14.2 * ISLAND_SCALE, s: 0.36, c: '#a789cc' },
-  { x: -2.4 * ISLAND_SCALE, z: 1.5 * ISLAND_SCALE, s: 0.32, c: '#c8a394' },
-  { x: 1.1 * ISLAND_SCALE, z: 1.6 * ISLAND_SCALE, s: 0.35, c: '#b292c8' },
-  { x: -7.5 * ISLAND_SCALE, z: 15.2 * ISLAND_SCALE, s: 0.38, c: '#d48f78' },
-  { x: 8.2 * ISLAND_SCALE, z: 15.8 * ISLAND_SCALE, s: 0.42, c: '#b292c8' },
-  { x: -14.5 * ISLAND_SCALE, z: -0.5 * ISLAND_SCALE, s: 0.36, c: '#c8a394' },
-  { x: 14.8 * ISLAND_SCALE, z: -1.8 * ISLAND_SCALE, s: 0.4, c: '#a789cc' },
+  { x: -4.2 * ISLAND_SCALE, z: 19.2 * ISLAND_SCALE, s: 0.54, c: '#d89c7e' },
+  { x: -5.6 * ISLAND_SCALE, z: 17.4 * ISLAND_SCALE, s: 0.36, c: '#b8a49c' },
+  { x: 4.5 * ISLAND_SCALE, z: 18.8 * ISLAND_SCALE, s: 0.58, c: '#e2ad8c' },
+  { x: 6.1 * ISLAND_SCALE, z: 16.2 * ISLAND_SCALE, s: 0.4, c: '#c48a72' },
+  { x: -7.8 * ISLAND_SCALE, z: 10.6 * ISLAND_SCALE, s: 0.48, c: '#d89c7e' },
+  { x: 7.4 * ISLAND_SCALE, z: 11.4 * ISLAND_SCALE, s: 0.52, c: '#b8a49c' },
+  { x: -8.6 * ISLAND_SCALE, z: 4.2 * ISLAND_SCALE, s: 0.44, c: '#e2ad8c' },
+  { x: 8.8 * ISLAND_SCALE, z: 0.8 * ISLAND_SCALE, s: 0.4, c: '#c48a72' },
+  { x: -4.8 * ISLAND_SCALE, z: 13.8 * ISLAND_SCALE, s: 0.35, c: '#b8a49c' },
+  { x: 4.1 * ISLAND_SCALE, z: 12.6 * ISLAND_SCALE, s: 0.34, c: '#d89c7e' },
+  { x: -11.4 * ISLAND_SCALE, z: 9.8 * ISLAND_SCALE, s: 0.48, c: '#c48a72' },
+  { x: 11.2 * ISLAND_SCALE, z: 9.5 * ISLAND_SCALE, s: 0.56, c: '#d89c7e' },
+  { x: -19.2 * ISLAND_SCALE, z: 10.2 * ISLAND_SCALE, s: 0.52, c: '#c48a72' },
+  { x: 19.4 * ISLAND_SCALE, z: 8.2 * ISLAND_SCALE, s: 0.44, c: '#b8a49c' },
+  { x: -16.8 * ISLAND_SCALE, z: -4.2 * ISLAND_SCALE, s: 0.48, c: '#e2ad8c' },
+  { x: 12.6 * ISLAND_SCALE, z: -5.4 * ISLAND_SCALE, s: 0.5, c: '#c48a72' },
+  { x: -5.8 * ISLAND_SCALE, z: -13.6 * ISLAND_SCALE, s: 0.42, c: '#d89c7e' },
+  { x: 8.2 * ISLAND_SCALE, z: -14.2 * ISLAND_SCALE, s: 0.38, c: '#b8a49c' },
+  { x: -2.4 * ISLAND_SCALE, z: 1.5 * ISLAND_SCALE, s: 0.34, c: '#d89c7e' },
+  { x: 1.1 * ISLAND_SCALE, z: 1.6 * ISLAND_SCALE, s: 0.36, c: '#c48a72' },
+  { x: -7.5 * ISLAND_SCALE, z: 15.2 * ISLAND_SCALE, s: 0.4, c: '#e2ad8c' },
+  { x: 8.2 * ISLAND_SCALE, z: 15.8 * ISLAND_SCALE, s: 0.44, c: '#b8a49c' },
+  { x: -14.5 * ISLAND_SCALE, z: -0.5 * ISLAND_SCALE, s: 0.38, c: '#d89c7e' },
+  { x: 14.8 * ISLAND_SCALE, z: -1.8 * ISLAND_SCALE, s: 0.42, c: '#c48a72' },
 ];
 
 // Create a sculpted golden glowing ribbon geometry that hugs the terrain height
@@ -184,29 +184,104 @@ function createTrailCurbGeometry(
   return geo;
 }
 
-// Shared stratified rounded clay rock geometry so boulders have sculpted organic ridges
-function createSculptedRockGeometry(): THREE.BufferGeometry {
+// Chiseled faceted sandstone boulder geometry with baked top-dust & umber underside vertex colors
+let cachedBoulderGeo: THREE.BufferGeometry | null = null;
+function getChiseledBoulderGeo(): THREE.BufferGeometry {
+  if (cachedBoulderGeo) return cachedBoulderGeo;
+  const geo = new THREE.IcosahedronGeometry(1, 2);
+  const pos = geo.attributes.position;
+
+  const planes: { n: THREE.Vector3; d: number }[] = [
+    { n: new THREE.Vector3(0.18, 0.96, 0.2).normalize(), d: 0.62 },
+    { n: new THREE.Vector3(-0.78, 0.56, 0.26).normalize(), d: 0.72 },
+    { n: new THREE.Vector3(0.84, 0.35, -0.42).normalize(), d: 0.74 },
+    { n: new THREE.Vector3(0.12, 0.28, 0.95).normalize(), d: 0.76 },
+    { n: new THREE.Vector3(-0.45, 0.22, -0.86).normalize(), d: 0.73 },
+    { n: new THREE.Vector3(0.58, -0.62, 0.52).normalize(), d: 0.7 },
+    { n: new THREE.Vector3(-0.15, -0.96, -0.22).normalize(), d: 0.58 },
+  ];
+
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+    for (const pl of planes) {
+      const dot = v.dot(pl.n);
+      if (dot > pl.d) {
+        v.addScaledVector(pl.n, -(dot - pl.d) * 0.78);
+      }
+    }
+    const chip =
+      Math.sin(v.x * 5.2 + v.z * 3.7) * 0.025 +
+      Math.cos(v.y * 6.4 - v.x * 4.1) * 0.02;
+    v.multiplyScalar(1 + chip);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+
+  const norm = geo.attributes.normal;
+  const colors: number[] = [];
+  const topDust = new THREE.Color('#fff3e6');
+  const midStone = new THREE.Color('#edd6c4');
+  const botShadow = new THREE.Color('#ba9282');
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < norm.count; i++) {
+    const ny = norm.getY(i);
+    if (ny > 0.35) {
+      tmp.copy(midStone).lerp(topDust, Math.min(1, (ny - 0.35) / 0.55) * 0.85);
+    } else if (ny < -0.2) {
+      tmp.copy(midStone).lerp(botShadow, Math.min(1, (-0.2 - ny) / 0.7) * 0.82);
+    } else {
+      tmp.copy(midStone);
+    }
+    colors.push(tmp.r, tmp.g, tmp.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  cachedBoulderGeo = geo;
+  return cachedBoulderGeo;
+}
+
+// Stratified angular canyon mesa geometry with stepped horizontal ledges & top sand-dust shading
+let cachedMesaGeo: THREE.BufferGeometry | null = null;
+function getStratifiedMesaGeo(): THREE.BufferGeometry {
+  if (cachedMesaGeo) return cachedMesaGeo;
   const geo = new THREE.DodecahedronGeometry(1, 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    const ridge = Math.sin(y * 6.5) * 0.055;
-    const lump = Math.sin(x * 3.1 + z * 2.4) * 0.075 + Math.cos(z * 3.8 - x * 2.2) * 0.05;
-    // Slightly flatten top and bottom for cute stacked sandstone strata
-    const flatY = y > 0.68 ? 0.68 + (y - 0.68) * 0.45 : y < -0.68 ? -0.68 + (y + 0.68) * 0.55 : y;
-    const radialScale = 1 + ridge + lump;
+    const ang = Math.atan2(z, x);
+    // Gentle stepped horizontal sedimentary shelves + subtle angular facets
+    const shelf = Math.sin(y * 9.0) * 0.045 + Math.sin(y * 18.0 + 0.5) * 0.016;
+    const facet = Math.cos(ang * 5.0 + 0.4) * 0.045 + Math.sin(ang * 3.0 - 0.9) * 0.035;
+    const flatY = y > 0.62 ? 0.62 + (y - 0.62) * 0.28 : y < -0.66 ? -0.66 + (y + 0.66) * 0.38 : y;
+    const radialScale = 1 + shelf + facet;
     pos.setXYZ(i, x * radialScale, flatY, z * radialScale);
   }
   geo.computeVertexNormals();
-  return geo;
-}
 
-let cachedRockGeo: THREE.BufferGeometry | null = null;
-function getSculptedRockGeo(): THREE.BufferGeometry {
-  if (!cachedRockGeo) cachedRockGeo = createSculptedRockGeometry();
-  return cachedRockGeo;
+  const norm = geo.attributes.normal;
+  const colors: number[] = [];
+  const ledgeDust = new THREE.Color('#fff2e4');
+  const cliffRust = new THREE.Color('#ecd2be');
+  const undercut = new THREE.Color('#ba8e7c');
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < norm.count; i++) {
+    const ny = norm.getY(i);
+    if (ny > 0.38) {
+      tmp.copy(cliffRust).lerp(ledgeDust, Math.min(1, (ny - 0.38) / 0.52) * 0.9);
+    } else if (ny < -0.18) {
+      tmp.copy(cliffRust).lerp(undercut, Math.min(1, (-0.18 - ny) / 0.65) * 0.8);
+    } else {
+      tmp.copy(cliffRust);
+    }
+    colors.push(tmp.r, tmp.g, tmp.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  cachedMesaGeo = geo;
+  return cachedMesaGeo;
 }
 
 function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockClusterSpec) {
@@ -216,10 +291,10 @@ function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockCluster
   const hz = getTerrainHeight(pos[0], pos[2] + 0.9) - getTerrainHeight(pos[0], pos[2] - 0.9);
   const tiltZ = -Math.atan2(hx, 1.8);
   const tiltX = Math.atan2(hz, 1.8);
-  const tierColors = ['#d8765e', '#df8269', '#e69074', '#ec9c7f', '#e1896e'];
-  const rockGeo = useMemo(() => getSculptedRockGeo(), []);
+  const tierColors = ['#df9474', '#e59e7d', '#eab08e', '#dc8e6f', '#d68669'];
+  const mesaGeo = useMemo(() => getStratifiedMesaGeo(), []);
   const rockTex = useMemo(() => getRockTextures(), []);
-  const lavTex = useMemo(() => getLavenderTextures(), []);
+  const sandTex = useMemo(() => getSandTextures(), []);
 
   const tiers = useMemo(() => {
     const arr = [];
@@ -252,18 +327,18 @@ function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockCluster
       />
       {lavenderBase && (
         <mesh
-          position={[0, 0.22 * scale, 0]}
-          scale={[2.25 * scale, 0.55 * scale, 1.95 * scale]}
-          geometry={rockGeo}
+          position={[0, 0.16 * scale, 0]}
+          scale={[2.35 * scale, 0.42 * scale, 2.05 * scale]}
+          geometry={mesaGeo}
           receiveShadow
         >
           <meshStandardMaterial
-            color="#a688cb"
-            map={lavTex.map}
-            normalMap={lavTex.normalMap}
+            color="#df9e7b"
+            map={sandTex.map}
+            normalMap={sandTex.normalMap}
             normalScale={new THREE.Vector2(0.55, 0.55)}
-            roughnessMap={lavTex.roughnessMap}
-            roughness={0.94}
+            roughnessMap={sandTex.roughnessMap}
+            roughness={0.92}
             metalness={0}
           />
         </mesh>
@@ -274,34 +349,36 @@ function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockCluster
           position={[tier.ox, tier.y, tier.oz]}
           rotation={[0, tier.rotY, 0]}
           scale={[tier.rx, tier.ry, tier.rz]}
-          geometry={rockGeo}
+          geometry={mesaGeo}
           castShadow
           receiveShadow
         >
           {isMobile ? (
             <meshStandardMaterial
+              vertexColors
               color={tier.color}
               map={rockTex.map}
               normalMap={rockTex.normalMap}
-              normalScale={new THREE.Vector2(1.15, 1.15)}
+              normalScale={new THREE.Vector2(0.68, 0.68)}
               roughnessMap={rockTex.roughnessMap}
-              roughness={0.84}
+              roughness={0.88}
               metalness={0.02}
-              envMapIntensity={0.72}
+              envMapIntensity={0.68}
             />
           ) : (
             <meshPhysicalMaterial
+              vertexColors
               color={tier.color}
               map={rockTex.map}
               normalMap={rockTex.normalMap}
-              normalScale={new THREE.Vector2(1.15, 1.15)}
+              normalScale={new THREE.Vector2(0.68, 0.68)}
               roughnessMap={rockTex.roughnessMap}
-              roughness={0.84}
+              roughness={0.88}
               metalness={0.02}
-              sheen={0.28}
-              sheenRoughness={0.82}
-              sheenColor="#ffd8c4"
-              envMapIntensity={0.72}
+              sheen={0.16}
+              sheenRoughness={0.88}
+              sheenColor="#f5cfa8"
+              envMapIntensity={0.68}
             />
           )}
         </mesh>
@@ -310,7 +387,223 @@ function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockCluster
   );
 }
 
-// 16 sculpted 3D Moon / Mars impact craters placed in verified-clear open space across the island
+// Single-draw-call scatter of Martian talus pebbles clustered around mesa bases & open sand
+const TRAIL_EXCLUSION_SEGMENTS: [[number, number], [number, number]][] = [
+  [[0, 21.6], [0, 13.23]],
+  [[-4.04, 9.46], [-9.2, 10.65]],
+  [[-9.2, 10.65], [-15.2, 11.75]],
+  [[-15.2, 11.75], [-19.45, 11.25]],
+  [[-2.32, 5.86], [-6.8, 0.8]],
+  [[-6.8, 0.8], [-12.0, -4.6]],
+  [[-12.0, -4.6], [-17.97, -10.63]],
+  [[2.32, 5.86], [5.8, 2.2]],
+  [[5.8, 2.2], [6.4, -1.6]],
+  [[6.4, -1.6], [4.1, -4.2]],
+  [[4.1, -4.2], [1.0, -5.85]],
+  [[1.08, -17.23], [6.42, -22.62]],
+  [[4.95, 9.28], [19.65, 8.65]],
+];
+
+const ZONE_CLEAR_RADII: Record<string, number> = {
+  arrival: 5.8,
+  hub: 5.6,
+  trading: 7.6,
+  booking: 7.4,
+  pilot: 8.2,
+  observatory: 7.0,
+  studio: 6.0,
+};
+
+function pointToSegDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const len2 = vx * vx + vz * vz;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len2)) : 0;
+  return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
+}
+
+function TalusPebbleScatter() {
+  const meshRef = useRef<THREE.InstancedMesh | null>(null);
+  const boulderGeo = useMemo(() => getChiseledBoulderGeo(), []);
+  const rockTex = useMemo(() => getRockTextures(), []);
+  const count = useMemo(() => (isMobileDevice() ? 85 : 165), []);
+
+  const items = useMemo(() => {
+    let seed = 9091;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    const isClear = (x: number, z: number) => {
+      const ang = Math.atan2(z, x);
+      const maxR = getIslandRadiusAtAngle(ang) - 2.4 * ISLAND_SCALE;
+      if (Math.hypot(x, z) > maxR) return false;
+      for (const zone of ZONES) {
+        const cr = ZONE_CLEAR_RADII[zone.id] ?? 6.5;
+        if (Math.hypot(x - zone.position[0], z - zone.position[2]) < cr) return false;
+      }
+      for (const [[ax, az], [bx, bz]] of TRAIL_EXCLUSION_SEGMENTS) {
+        if (pointToSegDist(x, z, ax, az, bx, bz) < 2.15) return false;
+      }
+      return true;
+    };
+
+    const list: { x: number; y: number; z: number; sx: number; sy: number; sz: number; rx: number; ry: number; rz: number; ci: number }[] = [];
+    const mesaTarget = Math.floor(count * 0.65);
+
+    let attempts = 0;
+    while (list.length < count && attempts < count * 18) {
+      attempts++;
+      let x = 0;
+      let z = 0;
+      if (list.length < mesaTarget) {
+        const mesa = ROCK_CLUSTERS[Math.floor(rand() * ROCK_CLUSTERS.length)];
+        const a = rand() * Math.PI * 2;
+        const dist = (2.1 + rand() * 3.1) * mesa.scale;
+        x = mesa.pos[0] + Math.cos(a) * dist;
+        z = mesa.pos[2] + Math.sin(a) * dist;
+      } else {
+        const a = rand() * Math.PI * 2;
+        const r = Math.sqrt(rand()) * (getIslandRadiusAtAngle(a) - 3.2 * ISLAND_SCALE);
+        x = Math.cos(a) * r;
+        z = Math.sin(a) * r;
+      }
+      if (!isClear(x, z)) continue;
+      const base = 0.14 + Math.pow(rand(), 1.8) * 0.34;
+      list.push({
+        x,
+        y: getTerrainHeight(x, z) + base * 0.24,
+        z,
+        sx: base * (0.85 + rand() * 0.55),
+        sy: base * (0.48 + rand() * 0.35),
+        sz: base * (0.85 + rand() * 0.55),
+        rx: (rand() - 0.5) * 0.45,
+        ry: rand() * Math.PI * 2,
+        rz: (rand() - 0.5) * 0.45,
+        ci: Math.floor(rand() * 4),
+      });
+    }
+    return list;
+  }, [count]);
+
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    const palette = [
+      new THREE.Color('#b6a69e'),
+      new THREE.Color('#c9886e'),
+      new THREE.Color('#daa082'),
+      new THREE.Color('#e6ba9a'),
+    ];
+    for (let i = 0; i < count; i++) {
+      const it = items[i];
+      if (!it) {
+        dummy.position.set(0, -100, 0);
+        dummy.scale.setScalar(0);
+      } else {
+        dummy.position.set(it.x, it.y, it.z);
+        dummy.rotation.set(it.rx, it.ry, it.rz);
+        dummy.scale.set(it.sx, it.sy, it.sz);
+        mesh.setColorAt(i, palette[it.ci]);
+      }
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [count, items]);
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[boulderGeo, undefined, count]}
+      castShadow
+      receiveShadow
+    >
+      <meshStandardMaterial
+        vertexColors
+        map={rockTex.map}
+        normalMap={rockTex.normalMap}
+        normalScale={new THREE.Vector2(0.5, 0.5)}
+        roughness={0.92}
+      />
+    </instancedMesh>
+  );
+}
+
+const WIND_VEIL_VERT = /* glsl */ `
+  varying vec3 vPos;
+  void main() {
+    vPos = position;
+    vec3 displaced = position + vec3(0.0, 0.055, 0.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
+  }
+`;
+
+const WIND_VEIL_FRAG = /* glsl */ `
+  uniform float uTime;
+  varying vec3 vPos;
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.55;
+    for (int i = 0; i < 3; i++) {
+      v += a * vnoise(p);
+      p = p * 2.03 + vec2(17.1, 31.7);
+      a *= 0.45;
+    }
+    return v;
+  }
+
+  void main() {
+    vec2 windDir = normalize(vec2(0.92, 0.36));
+    vec2 windPerp = vec2(-windDir.y, windDir.x);
+
+    float along = dot(vPos.xz, windDir);
+    float across = dot(vPos.xz, windPerp);
+
+    // Subtle sinusoidal cross-wind meander so streams feel organic, never tiled stripes
+    float meander = sin(along * 0.085 - uTime * 0.24) * 1.15;
+    vec2 broadUV = vec2(along * 0.055 - uTime * 0.28, (across + meander) * 0.20);
+    float warp = fbm(broadUV * 0.7 + vec2(-uTime * 0.09, 2.3));
+    float broad = smoothstep(0.46, 0.84, fbm(broadUV + vec2(warp * 0.85, warp * 0.45)));
+
+    vec2 fineUV = vec2(along * 0.10 - uTime * 0.52, (across + meander * 0.65) * 0.36 + 7.4);
+    float fine = smoothstep(0.50, 0.88, fbm(fineUV + vec2(warp * 0.5, -warp * 0.3)));
+
+    // Fade smoothly at steep island cliff rim and soften over Landing Pad & Compass Plaza
+    float edgeMask = smoothstep(-0.8, 0.25, vPos.y);
+    float padMask = smoothstep(3.8, 6.2, length(vPos.xz - vec2(0.0, 25.9)));
+    float plazaMask = smoothstep(3.2, 5.4, length(vPos.xz - vec2(0.0, 9.18)));
+    float mask = edgeMask * mix(0.25, 1.0, padMask) * mix(0.32, 1.0, plazaMask);
+
+    vec3 col = mix(vec3(0.95, 0.76, 0.60), vec3(1.0, 0.91, 0.81), fine);
+    float alpha = clamp((broad * 0.22 + fine * 0.14) * mask, 0.0, 0.30);
+    if (alpha < 0.004) discard;
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+// 12 sculpted 3D Moon / Mars impact craters strictly on flat open ground (zero steep-slope slits)
 const MOON_CRATERS: { x: number; z: number; r: number; d: number }[] = [
   { x: -9.2, z: 21.5, r: 1.55, d: 1.0 },
   { x: 8.8, z: 20.8, r: 1.75, d: 1.1 },
@@ -321,12 +614,8 @@ const MOON_CRATERS: { x: number; z: number; r: number; d: number }[] = [
   { x: -18.8, z: 16.8, r: 1.65, d: 1.0 },
   { x: 19.2, z: 14.5, r: 1.9, d: 1.1 },
   { x: -16.2, z: -1.8, r: 1.5, d: 0.95 },
-  { x: -24.2, z: -5.8, r: 1.4, d: 0.9 },
-  { x: -7.4, z: -7.2, r: 1.6, d: 1.0 },
   { x: 13.2, z: -3.5, r: 2.05, d: 1.15 },
   { x: 17.8, z: -6.2, r: 1.3, d: 0.85 },
-  { x: 11.6, z: -13.2, r: 1.55, d: 0.95 },
-  { x: -8.8, z: -19.8, r: 1.7, d: 1.05 },
   { x: 18.6, z: -14.8, r: 1.6, d: 1.0 },
 ];
 
@@ -341,14 +630,14 @@ function getMoonCraterGeo(): THREE.BufferGeometry {
     new THREE.Vector2(0.92, 0.21),
     new THREE.Vector2(1.08, 0.16),
     new THREE.Vector2(1.24, 0.04),
-    new THREE.Vector2(1.38, -0.08),
+    new THREE.Vector2(1.42, -0.24),
   ];
   const geo = new THREE.LatheGeometry(profile, 32);
   const pos = geo.attributes.position;
   const colors: number[] = [];
-  const innerDark = new THREE.Color('#8d5753');
-  const sunlitLip = new THREE.Color('#f0ab8e');
-  const outerBlend = new THREE.Color('#dda087');
+  const innerDark = new THREE.Color('#9c634f');
+  const sunlitLip = new THREE.Color('#f2c39d');
+  const outerBlend = new THREE.Color('#e2a37f');
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -386,13 +675,37 @@ export function FloatingIsland() {
   const sandTex = useMemo(() => getSandTextures(), []);
   const rockTex = useMemo(() => getRockTextures(), []);
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
-  const rockGeo = useMemo(() => getSculptedRockGeo(), []);
+  const boulderGeo = useMemo(() => getChiseledBoulderGeo(), []);
   const craterGeo = useMemo(() => getMoonCraterGeo(), []);
   const trailCoreMats = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const trailGlowMats = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
 
+  const windVeilMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: WIND_VEIL_VERT,
+        fragmentShader: WIND_VEIL_FRAG,
+        uniforms: {
+          uTime: { value: 0 },
+        },
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      windVeilMat.dispose();
+    };
+  }, [windVeilMat]);
+
   useFrame((state) => {
     const t = state.clock.elapsedTime;
+    windVeilMat.uniforms.uTime.value = t;
     trailCoreMats.current.forEach((m, i) => {
       if (m) m.emissiveIntensity = 1.45 + Math.sin(t * 2.2 + i * 0.9) * 0.35;
     });
@@ -412,10 +725,10 @@ export function FloatingIsland() {
     const topColors: number[] = [];
     const topIndices: number[] = [];
 
-    const peachColor = new THREE.Color('#eba98d');
-    const warmSand = new THREE.Color('#e3977b');
-    const ridgeCoral = new THREE.Color('#d77f67');
-    const lavenderTint = new THREE.Color('#b08fc9');
+    const peachColor = new THREE.Color('#ebae88');
+    const warmSand = new THREE.Color('#e09b75');
+    const ridgeCoral = new THREE.Color('#d28666');
+    const edgeDust = new THREE.Color('#b68378');
     const tmpColor = new THREE.Color();
 
     topColors.push(peachColor.r, peachColor.g, peachColor.b);
@@ -433,14 +746,14 @@ export function FloatingIsland() {
           y -= (frac - 0.92) * 14.0;
         }
         topPos.push(x, y, z);
-        topUvs.push(x * 0.065, z * 0.065);
+        topUvs.push(x * 0.055, z * 0.055);
 
-        // Subtle vertex color modulation for claymation warmth & lavender edge crevices
+        // Subtle vertex color modulation for warm Martian dunes & dusty cliff edges
         const elev = Math.max(0, Math.min(1, y / 4.2));
         tmpColor.copy(peachColor).lerp(warmSand, Math.sin(x * 0.2) * 0.25 + 0.25);
         tmpColor.lerp(ridgeCoral, elev * 0.45);
         const edgeMix = frac > 0.86 ? (frac - 0.86) / 0.14 : 0;
-        tmpColor.lerp(lavenderTint, edgeMix * 0.22);
+        tmpColor.lerp(edgeDust, edgeMix * 0.28);
         topColors.push(tmpColor.r, tmpColor.g, tmpColor.b);
       }
     }
@@ -639,19 +952,22 @@ export function FloatingIsland() {
 
   return (
     <group>
-      {/* Main sculpted peach sand terrain with HD lunar regolith micro-craters & normal relief */}
+      {/* Main Martian sand terrain with soft wind-blown ripples & delicate dry cracks */}
       <mesh geometry={topGeometry} receiveShadow castShadow>
         <meshStandardMaterial
           vertexColors
           map={sandTex.map}
           normalMap={sandTex.normalMap}
-          normalScale={new THREE.Vector2(0.95, 0.95)}
+          normalScale={new THREE.Vector2(0.62, 0.62)}
           roughnessMap={sandTex.roughnessMap}
           roughness={0.88}
           metalness={0.02}
           envMapIntensity={0.68}
         />
       </mesh>
+
+      {/* Smooth terrain-hugging GLSL desert wind-sand drift veil */}
+      <mesh geometry={topGeometry} material={windVeilMat} raycast={() => null} />
 
       {/* 16 sculpted 3D Moon / Mars impact craters hugging local terrain slopes */}
       {MOON_CRATERS.map((c, idx) => {
@@ -663,18 +979,17 @@ export function FloatingIsland() {
         return (
           <mesh
             key={`crater-${idx}`}
-            position={[c.x, y - 0.02, c.z]}
+            position={[c.x, y - 0.08, c.z]}
             rotation={[tiltX, idx * 1.15, tiltZ]}
             scale={[c.r, c.d, c.r]}
             geometry={craterGeo}
             receiveShadow
-            castShadow
           >
             <meshStandardMaterial
               vertexColors
               map={sandTex.map}
               normalMap={sandTex.normalMap}
-              normalScale={new THREE.Vector2(0.9, 0.9)}
+              normalScale={new THREE.Vector2(0.55, 0.55)}
               roughnessMap={sandTex.roughnessMap}
               roughness={0.9}
             />
@@ -765,25 +1080,30 @@ export function FloatingIsland() {
         </RoundedBox>
       ))}
 
-      {/* Scattered clay pebbles with tactile stone normal relief */}
+      {/* Scattered chiseled sandstone boulders with baked top-dust shading */}
       {PEBBLES.map((p, idx) => (
         <mesh
           key={idx}
-          position={[p.x, getTerrainHeight(p.x, p.z) + p.s * 0.3, p.z]}
-          scale={[p.s * 1.15, p.s * 0.72, p.s]}
-          geometry={rockGeo}
+          position={[p.x, getTerrainHeight(p.x, p.z) + p.s * 0.28, p.z]}
+          rotation={[idx * 0.3, idx * 1.1, idx * 0.2]}
+          scale={[p.s * 1.2, p.s * 0.78, p.s]}
+          geometry={boulderGeo}
           castShadow
           receiveShadow
         >
           <meshStandardMaterial
+            vertexColors
             color={p.c}
             map={rockTex.map}
             normalMap={rockTex.normalMap}
-            normalScale={new THREE.Vector2(0.65, 0.65)}
+            normalScale={new THREE.Vector2(0.55, 0.55)}
             roughness={0.9}
           />
         </mesh>
       ))}
+
+      {/* Single-draw-call Martian talus pebble scatter around mesa bases & open sand */}
+      <TalusPebbleScatter />
 
       {/* Stylized miniature desert grass tufts along trails and rock edges */}
       {[
