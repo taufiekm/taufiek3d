@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
@@ -8,7 +9,7 @@ import {
   getStoneBrickTextures,
   getWoodPlankTextures,
 } from '../../../utils/proceduralTextures';
-import { GlowHalo, LightPool } from '../GlowHalo';
+import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 export function DesignerStudioZone() {
@@ -29,6 +30,7 @@ export function DesignerStudioZone() {
   return (
     <group position={[x, y, z]}>
       <ZoneInteractable zoneId="studio" radius={5.2} labelY={5.2}>
+        <ContactShadowDecal position={[0, 0.06, 0]} radius={4.75} opacity={0.36} />
         {/* Raised circular wooden deck with crisp plank normal relief */}
         <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[4.15, 4.35, 0.45, 32]} />
@@ -52,8 +54,7 @@ export function DesignerStudioZone() {
           <meshStandardMaterial color="#d2b48c" roughness={0.88} />
         </mesh>
         {/* Tiered wooden front stairs */}
-        <mesh position={[-0.6, 0.12, 4.2]} rotation={[0.35, -0.15, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.6, 0.25, 1.35]} />
+        <RoundedBox args={[1.6, 0.25, 1.35]} radius={0.06} smoothness={3} position={[-0.6, 0.12, 4.2]} rotation={[0.35, -0.15, 0]} castShadow receiveShadow>
           <meshStandardMaterial
             color="#b07d56"
             map={woodTex.map}
@@ -61,7 +62,7 @@ export function DesignerStudioZone() {
             normalScale={new THREE.Vector2(0.7, 0.7)}
             roughness={0.82}
           />
-        </mesh>
+        </RoundedBox>
 
         {/* Stone plinth rim of the geodesic dome */}
         <mesh position={[0, 0.85, 0]} castShadow receiveShadow>
@@ -78,25 +79,22 @@ export function DesignerStudioZone() {
         {/* Cozy interior miniatures: wooden desk, drafting easel, swivel chair, glowing lamp, bookshelf + scrolls */}
         <group position={[0, 0.75, 0]}>
           {/* Desk */}
-          <mesh position={[1.15, 0.55, 0.4]} castShadow>
-            <boxGeometry args={[1.4, 0.12, 0.85]} />
+          <RoundedBox args={[1.4, 0.12, 0.85]} radius={0.04} smoothness={2} position={[1.15, 0.55, 0.4]} castShadow>
             <meshStandardMaterial color="#b58052" map={woodTex.map} normalMap={woodTex.normalMap} normalScale={new THREE.Vector2(0.55, 0.55)} roughness={0.78} />
-          </mesh>
+          </RoundedBox>
           {/* Cozy swivel chair */}
           <mesh position={[0.9, 0.34, 1.15]} castShadow>
             <cylinderGeometry args={[0.28, 0.24, 0.14, 14]} />
             <meshStandardMaterial color="#c97d63" roughness={0.78} />
           </mesh>
-          <mesh position={[0.9, 0.62, 1.34]} castShadow>
-            <boxGeometry args={[0.42, 0.48, 0.1]} />
+          <RoundedBox args={[0.42, 0.48, 0.1]} radius={0.035} smoothness={2} position={[0.9, 0.62, 1.34]} castShadow>
             <meshStandardMaterial color="#c97d63" roughness={0.78} />
-          </mesh>
+          </RoundedBox>
           {/* Drafting easel with blank warm cream sketch sheet */}
           <group position={[-1.25, 0.58, 0.75]} rotation={[0, 0.65, 0]}>
-            <mesh rotation={[-0.28, 0, 0]} castShadow>
-              <boxGeometry args={[0.78, 0.62, 0.08]} />
+            <RoundedBox args={[0.78, 0.62, 0.08]} radius={0.025} smoothness={2} rotation={[-0.28, 0, 0]} castShadow>
               <meshStandardMaterial color="#f4ece0" roughness={0.75} />
-            </mesh>
+            </RoundedBox>
           </group>
           {/* Glowing table lamp */}
           <mesh position={[-0.9, 1.15, -0.5]}>
@@ -104,10 +102,9 @@ export function DesignerStudioZone() {
             <meshStandardMaterial color="#fff6c9" emissive="#fbbf24" emissiveIntensity={2.8} />
           </mesh>
           {/* Bookshelf with tiny rolled paper scrolls on top */}
-          <mesh position={[0.15, 1.25, -1.65]} castShadow>
-            <boxGeometry args={[1.65, 2.0, 0.5]} />
+          <RoundedBox args={[1.65, 2.0, 0.5]} radius={0.07} smoothness={3} position={[0.15, 1.25, -1.65]} castShadow>
             <meshStandardMaterial color="#9e6d45" map={woodTex.map} normalMap={woodTex.normalMap} normalScale={new THREE.Vector2(0.6, 0.6)} roughness={0.82} />
-          </mesh>
+          </RoundedBox>
           {[-0.35, 0.0, 0.35].map((sx, si) => (
             <mesh key={`scroll-${si}`} position={[0.15 + sx, 2.34, -1.65]} rotation={[0, 0, Math.PI / 2]}>
               <cylinderGeometry args={[0.09, 0.09, 0.48, 10]} />
@@ -146,13 +143,13 @@ export function DesignerStudioZone() {
         </mesh>
 
         {/* Cozy arched front doorway */}
-        <mesh position={[-0.65, 1.35, 3.05]} castShadow>
-          <boxGeometry args={[1.05, 1.45, 0.35]} />
+        <RoundedBox args={[1.05, 1.45, 0.35]} radius={0.09} smoothness={3} position={[-0.65, 1.35, 3.05]} castShadow>
           <meshStandardMaterial color="#ffe4a3" emissive="#f59e0b" emissiveIntensity={1.35} />
-        </mesh>
+        </RoundedBox>
 
         {/* Glowing cosmic crystal orb on carved stone pedestal (left of studio) */}
         <group position={[-4.5, 0, 0.8]}>
+          <ContactShadowDecal position={[0, 0.03, 0]} radius={1.15} opacity={0.36} />
           <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.55, 0.82, 1.1, 16]} />
             <meshStandardMaterial color="#a69e94" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.14} roughness={0.72} />

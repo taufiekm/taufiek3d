@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { getIslandRadiusAtAngle, getTerrainHeight, ISLAND_SCALE } from '../../utils/terrain';
 import {
@@ -9,6 +10,7 @@ import {
   getStoneBrickTextures,
 } from '../../utils/proceduralTextures';
 import { isMobileDevice } from '../../utils/device';
+import { ContactShadowDecal } from './GlowHalo';
 
 interface RockClusterSpec {
   pos: [number, number, number];
@@ -66,7 +68,7 @@ const PEBBLES: { x: number; z: number; s: number; c: string }[] = [
   { x: -5.8 * ISLAND_SCALE, z: -13.6 * ISLAND_SCALE, s: 0.4, c: '#c8a394' },
   { x: 8.2 * ISLAND_SCALE, z: -14.2 * ISLAND_SCALE, s: 0.36, c: '#a789cc' },
   { x: -2.4 * ISLAND_SCALE, z: 1.5 * ISLAND_SCALE, s: 0.32, c: '#c8a394' },
-  { x: 3.1 * ISLAND_SCALE, z: 2.1 * ISLAND_SCALE, s: 0.35, c: '#b292c8' },
+  { x: 1.1 * ISLAND_SCALE, z: 1.6 * ISLAND_SCALE, s: 0.35, c: '#b292c8' },
   { x: -7.5 * ISLAND_SCALE, z: 15.2 * ISLAND_SCALE, s: 0.38, c: '#d48f78' },
   { x: 8.2 * ISLAND_SCALE, z: 15.8 * ISLAND_SCALE, s: 0.42, c: '#b292c8' },
   { x: -14.5 * ISLAND_SCALE, z: -0.5 * ISLAND_SCALE, s: 0.36, c: '#c8a394' },
@@ -78,7 +80,7 @@ function createTrailGeometry(points: [number, number][], width = 1.15, yOffset =
   const curve3 = new THREE.CatmullRomCurve3(
     points.map(([x, z]) => new THREE.Vector3(x, getTerrainHeight(x, z) + yOffset, z))
   );
-  const segs = 48;
+  const segs = 64;
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
@@ -103,6 +105,74 @@ function createTrailGeometry(points: [number, number][], width = 1.15, yOffset =
       const c = a + 2;
       const d = a + 3;
       indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Create 3D sculpted stone trim curbs flanking both sides of a golden trail ribbon
+function createTrailCurbGeometry(
+  points: [number, number][],
+  innerHalfWidth: number,
+  curbWidth = 0.24,
+  curbHeight = 0.11,
+  yOffset = 0.08
+): THREE.BufferGeometry {
+  const curve3 = new THREE.CatmullRomCurve3(
+    points.map(([x, z]) => new THREE.Vector3(x, getTerrainHeight(x, z) + yOffset, z))
+  );
+  const segs = 64;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const uCoords = [0, 0.3, 0.7, 1.0];
+
+  for (const side of [1, -1] as const) {
+    const base = positions.length / 3;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const pt = curve3.getPoint(t);
+      const tangent = curve3.getTangent(t).setY(0).normalize();
+      const perp = new THREE.Vector3(-tangent.z, 0, tangent.x);
+
+      const endTaper = Math.min(1, t * 14, (1 - t) * 14);
+      const h = curbHeight * endTaper;
+
+      const offsets = [
+        innerHalfWidth - 0.04,
+        innerHalfWidth + 0.03,
+        innerHalfWidth + curbWidth - 0.06,
+        innerHalfWidth + curbWidth,
+      ];
+      const heights = [-0.06, h, h * 0.9, -0.08];
+
+      for (let k = 0; k < 4; k++) {
+        const vx = pt.x + perp.x * side * offsets[k];
+        const vz = pt.z + perp.z * side * offsets[k];
+        const vy = getTerrainHeight(vx, vz) + yOffset + heights[k];
+        positions.push(vx, vy, vz);
+        uvs.push(uCoords[k], t * 10);
+      }
+    }
+
+    for (let i = 0; i < segs; i++) {
+      for (let k = 0; k < 3; k++) {
+        const a = base + i * 4 + k;
+        const b = a + 1;
+        const c = base + (i + 1) * 4 + k;
+        const d = c + 1;
+        if (side === 1) {
+          indices.push(a, b, c, b, d, c);
+        } else {
+          indices.push(a, c, b, b, c, d);
+        }
+      }
     }
   }
 
@@ -142,6 +212,10 @@ function getSculptedRockGeo(): THREE.BufferGeometry {
 function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockClusterSpec) {
   const isMobile = useMemo(() => isMobileDevice(), []);
   const groundY = getTerrainHeight(pos[0], pos[2]);
+  const hx = getTerrainHeight(pos[0] + 0.9, pos[2]) - getTerrainHeight(pos[0] - 0.9, pos[2]);
+  const hz = getTerrainHeight(pos[0], pos[2] + 0.9) - getTerrainHeight(pos[0], pos[2] - 0.9);
+  const tiltZ = -Math.atan2(hx, 1.8);
+  const tiltX = Math.atan2(hz, 1.8);
   const tierColors = ['#d8765e', '#df8269', '#e69074', '#ec9c7f', '#e1896e'];
   const rockGeo = useMemo(() => getSculptedRockGeo(), []);
   const rockTex = useMemo(() => getRockTextures(), []);
@@ -169,6 +243,13 @@ function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockCluster
 
   return (
     <group position={[pos[0], groundY - 0.15, pos[2]]}>
+      <ContactShadowDecal
+        position={[0, 0.18, 0]}
+        rotation={[tiltX, 0, tiltZ]}
+        radiusX={2.05 * scale}
+        radiusZ={1.85 * scale}
+        opacity={0.3}
+      />
       {lavenderBase && (
         <mesh
           position={[0, 0.22 * scale, 0]}
@@ -235,7 +316,7 @@ const MOON_CRATERS: { x: number; z: number; r: number; d: number }[] = [
   { x: 8.8, z: 20.8, r: 1.75, d: 1.1 },
   { x: -13.5, z: 16.5, r: 1.35, d: 0.9 },
   { x: 12.8, z: 15.8, r: 1.85, d: 1.1 },
-  { x: -11.2, z: 13.4, r: 1.2, d: 0.85 },
+  { x: -10.8, z: 15.2, r: 1.2, d: 0.85 },
   { x: 10.5, z: 12.2, r: 1.45, d: 0.95 },
   { x: -18.8, z: 16.8, r: 1.65, d: 1.0 },
   { x: 19.2, z: 14.5, r: 1.9, d: 1.1 },
@@ -452,134 +533,106 @@ export function FloatingIsland() {
 
   // Luminous golden energy paths matching the scaled overworld map
   const trails = useMemo(
-    () => [
-      // Arrival -> Compass Plaza
-      {
-        core: createTrailGeometry(
-          [
-            [0, 15.6 * ISLAND_SCALE],
-            [0, 12.2 * ISLAND_SCALE],
-            [0, 9.2 * ISLAND_SCALE],
+    () => {
+      const specs: {
+        pts: [number, number][];
+        coreWidth: number;
+        coreY: number;
+        edgeWidth: number;
+        edgeY: number;
+      }[] = [
+        // T0: Arrival -> Compass Plaza (tucked cleanly under both rims)
+        {
+          pts: [
+            [0, 21.6],
+            [0, 17.5],
+            [0, 13.23],
           ],
-          1.35
-        ),
-        edge: createTrailGeometry(
-          [
-            [0, 15.6 * ISLAND_SCALE],
-            [0, 12.2 * ISLAND_SCALE],
-            [0, 9.2 * ISLAND_SCALE],
+          coreWidth: 1.35,
+          coreY: 0.08,
+          edgeWidth: 1.95,
+          edgeY: 0.05,
+        },
+        // T1: Compass Plaza -> Orbi Trade front dock (sweeping south of TechPod #2 & coin pedestal)
+        {
+          pts: [
+            [-4.04, 9.46],
+            [-9.2, 10.65],
+            [-15.2, 11.75],
+            [-19.45, 11.25],
           ],
-          1.95,
-          0.05
-        ),
-      },
-      // Compass Plaza -> Trading Outpost (left curve)
-      {
-        core: createTrailGeometry(
-          [
-            [-3.5 * ISLAND_SCALE, 6.2 * ISLAND_SCALE],
-            [-7.2 * ISLAND_SCALE, 6.8 * ISLAND_SCALE],
-            [-10.4 * ISLAND_SCALE, 7.2 * ISLAND_SCALE],
-            [-13.2 * ISLAND_SCALE, 6.0 * ISLAND_SCALE],
+          coreWidth: 1.28,
+          coreY: 0.08,
+          edgeWidth: 1.85,
+          edgeY: 0.05,
+        },
+        // T2: Compass Plaza NW -> 14daypilot Airfield apron front-right edge (clear of lamp & airplane)
+        {
+          pts: [
+            [-2.32, 5.86],
+            [-6.8, 0.8],
+            [-12.0, -4.6],
+            [-15.8, -8.2],
+            [-17.97, -10.63],
           ],
-          1.28
-        ),
-        edge: createTrailGeometry(
-          [
-            [-3.5 * ISLAND_SCALE, 6.2 * ISLAND_SCALE],
-            [-7.2 * ISLAND_SCALE, 6.8 * ISLAND_SCALE],
-            [-10.4 * ISLAND_SCALE, 7.2 * ISLAND_SCALE],
-            [-13.2 * ISLAND_SCALE, 6.0 * ISLAND_SCALE],
+          coreWidth: 1.25,
+          coreY: 0.1,
+          edgeWidth: 1.8,
+          edgeY: 0.06,
+        },
+        // T3: Compass Plaza NE -> Observatory open South balustrade entrance
+        {
+          pts: [
+            [2.32, 5.86],
+            [5.8, 2.2],
+            [6.4, -1.6],
+            [4.1, -4.2],
+            [1.0, -5.85],
           ],
-          1.85,
-          0.05
-        ),
-      },
-      // Compass Plaza -> Pilot Learning Airfield (upper-left S-curve, flush into runway apron)
-      {
-        core: createTrailGeometry(
-          [
-            [-2.5 * ISLAND_SCALE, 3.6 * ISLAND_SCALE],
-            [-5.8 * ISLAND_SCALE, 0.2 * ISLAND_SCALE],
-            [-8.4 * ISLAND_SCALE, -3.5 * ISLAND_SCALE],
-            [-10.4 * ISLAND_SCALE, -6.6 * ISLAND_SCALE],
-            [-17.2, -13.1],
+          coreWidth: 1.2,
+          coreY: 0.1,
+          edgeWidth: 1.75,
+          edgeY: 0.06,
+        },
+        // T4: Observatory open North balustrade exit -> Designer Studio front wooden stairs foot
+        {
+          pts: [
+            [1.08, -17.23],
+            [2.35, -19.25],
+            [4.35, -21.15],
+            [6.42, -22.62],
           ],
-          1.25,
-          0.12
-        ),
-        edge: createTrailGeometry(
-          [
-            [-2.5 * ISLAND_SCALE, 3.6 * ISLAND_SCALE],
-            [-5.8 * ISLAND_SCALE, 0.2 * ISLAND_SCALE],
-            [-8.4 * ISLAND_SCALE, -3.5 * ISLAND_SCALE],
-            [-10.4 * ISLAND_SCALE, -6.6 * ISLAND_SCALE],
-            [-17.2, -13.1],
-          ],
-          1.8,
-          0.07
-        ),
-      },
-      // Compass Plaza -> Observatory front-right staircase (continuous flush connection)
-      {
-        core: createTrailGeometry(
-          [
-            [2.6 * ISLAND_SCALE, 3.8 * ISLAND_SCALE],
-            [5.8 * ISLAND_SCALE, 1.5 * ISLAND_SCALE],
-            [7.2, -2.0],
-            [4.9, -5.2],
-            [2.8, -7.2],
-          ],
-          1.2,
-          0.12
-        ),
-        edge: createTrailGeometry(
-          [
-            [2.6 * ISLAND_SCALE, 3.8 * ISLAND_SCALE],
-            [5.8 * ISLAND_SCALE, 1.5 * ISLAND_SCALE],
-            [7.2, -2.0],
-            [4.9, -5.2],
-            [2.8, -7.2],
-          ],
-          1.75,
-          0.07
-        ),
-      },
-      // Observatory north rim -> Designer Studio Basecamp wooden stairs (flush, no buried gap)
-      {
-        core: createTrailGeometry(
-          [
-            [2.1, -16.6],
-            [3.2, -18.5],
-            [4.8, -21.0],
-            [6.4, -23.8],
-          ],
-          1.15,
-          0.16
-        ),
-        edge: createTrailGeometry(
-          [
-            [2.1, -16.6],
-            [3.2, -18.5],
-            [4.8, -21.0],
-            [6.4, -23.8],
-          ],
-          1.68,
-          0.1
-        ),
-      },
-    ],
+          coreWidth: 1.15,
+          coreY: 0.11,
+          edgeWidth: 1.68,
+          edgeY: 0.07,
+        },
+      ];
+
+      return specs.map(({ pts, coreWidth, coreY, edgeWidth, edgeY }) => ({
+        core: createTrailGeometry(pts, coreWidth, coreY),
+        edge: createTrailGeometry(pts, edgeWidth, edgeY),
+        curb: createTrailCurbGeometry(pts, coreWidth * 0.5 + 0.03, 0.24, 0.11, coreY),
+      }));
+    },
     []
   );
 
-  // Curved cream stepping stones spanning cleanly from Compass Plaza to Booking Pavilion
+  // Curved cream stepping stones spanning cleanly from Compass Plaza East rim to Booka entrance
   const steppingStones = useMemo(() => {
-    const pts: [number, number][] = [];
-    for (let i = 0; i < 12; i++) {
-      const t = i / 11;
-      const sx = 4.6 + t * 14.0;
-      const sz = 8.4 - Math.sin(t * Math.PI * 0.72) * 2.4;
-      pts.push([sx, sz]);
+    const count = 13;
+    const pts: { x: number; z: number; rotY: number }[] = [];
+    const sample = (t: number): [number, number] => [
+      4.95 + t * 14.7,
+      9.28 - t * 0.63 + Math.sin(t * Math.PI) * 0.35,
+    ];
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const [sx, sz] = sample(t);
+      const [nx, nz] = sample(Math.min(1, t + 0.02));
+      const [px, pz] = sample(Math.max(0, t - 0.02));
+      const rotY = -Math.atan2(nz - pz, nx - px);
+      pts.push({ x: sx, z: sz, rotY });
     }
     return pts;
   }, []);
@@ -675,19 +728,32 @@ export function FloatingIsland() {
               side={THREE.DoubleSide}
             />
           </mesh>
+          <mesh geometry={trail.curb} castShadow receiveShadow>
+            <meshStandardMaterial
+              color="#d4c4b8"
+              map={stoneTex.map}
+              normalMap={stoneTex.normalMap}
+              normalScale={new THREE.Vector2(0.7, 0.7)}
+              roughnessMap={stoneTex.roughnessMap}
+              roughness={0.84}
+              metalness={0.06}
+            />
+          </mesh>
         </group>
       ))}
 
       {/* Neat curved hand-carved stone stepping tiles connecting Compass Plaza to Booka */}
-      {steppingStones.map(([x, z], idx) => (
-        <mesh
+      {steppingStones.map(({ x, z, rotY }, idx) => (
+        <RoundedBox
           key={idx}
+          args={[0.72, 0.16, 1.15]}
+          radius={0.055}
+          smoothness={3}
           position={[x, getTerrainHeight(x, z) + 0.08, z]}
-          rotation={[0, -0.25 + idx * 0.05, 0]}
+          rotation={[0, rotY, 0]}
           castShadow
           receiveShadow
         >
-          <boxGeometry args={[0.72, 0.16, 1.15]} />
           <meshStandardMaterial
             color="#e6ddd2"
             map={stoneTex.map}
@@ -696,7 +762,7 @@ export function FloatingIsland() {
             roughnessMap={stoneTex.roughnessMap}
             roughness={0.82}
           />
-        </mesh>
+        </RoundedBox>
       ))}
 
       {/* Scattered clay pebbles with tactile stone normal relief */}

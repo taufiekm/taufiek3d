@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
 import {
   getBrushedMetalTextures,
+  getGlowSpriteTexture,
   getPlasterTextures,
   getWaterRippleTextures,
 } from '../../../utils/proceduralTextures';
-import { GlowHalo, LightPool } from '../GlowHalo';
+import { isMobileDevice } from '../../../utils/device';
+import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 // 9 OHLCV 3D sample candlesticks: bullish -> pullback -> breakout pattern
@@ -33,8 +36,26 @@ const MINI_TERMINAL_BARS = [
 
 function AntennaTower({ pos, height = 5.4 }: { pos: [number, number, number]; height?: number }) {
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
+  const glowTex = useMemo(() => getGlowSpriteTexture(), []);
+  const beaconMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const beaconHaloRef = useRef<THREE.Sprite | null>(null);
+  const phase = useMemo(() => Math.abs(pos[0] * 0.41 + pos[2] * 0.29) % 2.4, [pos]);
+
+  useFrame((state) => {
+    const cyc = (state.clock.elapsedTime + phase) % 2.4;
+    const pulse = Math.exp(-Math.pow((cyc - 0.3) / 0.15, 2));
+    if (beaconMatRef.current) {
+      beaconMatRef.current.emissiveIntensity = 0.65 + pulse * 2.4;
+    }
+    if (beaconHaloRef.current) {
+      beaconHaloRef.current.scale.setScalar(0.9 + pulse * 0.95);
+      beaconHaloRef.current.material.opacity = 0.18 + pulse * 0.56;
+    }
+  });
+
   return (
     <group position={pos}>
+      <ContactShadowDecal position={[0, 0.03, 0]} radius={1.25} opacity={0.36} />
       <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.68, 0.92, 0.7, 16]} />
         <meshStandardMaterial
@@ -86,10 +107,101 @@ function AntennaTower({ pos, height = 5.4 }: { pos: [number, number, number]; he
       {/* Glowing tip beacon */}
       <mesh position={[0, height + 0.58, 0]}>
         <sphereGeometry args={[0.14, 12, 12]} />
-        <meshStandardMaterial color="#fff3b8" emissive="#fbbf24" emissiveIntensity={2.2} />
+        <meshStandardMaterial
+          ref={beaconMatRef}
+          color="#fff3b8"
+          emissive="#fbbf24"
+          emissiveIntensity={2.2}
+        />
       </mesh>
-      <GlowHalo position={[0, height + 0.58, 0]} color="#ffd166" size={1.4} opacity={0.62} />
+      <sprite
+        ref={beaconHaloRef}
+        position={[0, height + 0.58, 0]}
+        scale={[1.4, 1.4, 1]}
+        raycast={() => null}
+      >
+        <spriteMaterial
+          map={glowTex}
+          color="#ffd166"
+          transparent
+          opacity={0.5}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </sprite>
     </group>
+  );
+}
+
+// Single-draw-call rising cyan/mint/gold data motes inside the Orbi Trade hologram beam
+function HoloDataParticles() {
+  const meshRef = useRef<THREE.InstancedMesh | null>(null);
+  const count = useMemo(() => (isMobileDevice() ? 10 : 18), []);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+
+  const specs = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        angle: (i / count) * Math.PI * 2 + (i % 3) * 0.4,
+        radius: 0.48 + ((i * 7) % 10) * 0.095,
+        speed: 0.19 + ((i * 5) % 7) * 0.025,
+        phase: (i * 0.37) % 1,
+        spin: 0.8 + (i % 4) * 0.35,
+        scale: 0.72 + (i % 3) * 0.28,
+      })),
+    [count]
+  );
+
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const palette = [
+      new THREE.Color('#67e8f9'),
+      new THREE.Color('#34d399'),
+      new THREE.Color('#fde68a'),
+    ];
+    for (let i = 0; i < count; i++) {
+      mesh.setColorAt(i, palette[i % palette.length]);
+    }
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [count]);
+
+  useFrame((state) => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const t = state.clock.elapsedTime;
+    for (let i = 0; i < count; i++) {
+      const p = specs[i];
+      const prog = (t * p.speed + p.phase) % 1;
+      const y = 0.95 + prog * 2.8;
+      const r = p.radius * (0.9 + prog * 0.25);
+      const ang = p.angle + t * 0.38;
+      const s = p.scale * Math.sin(prog * Math.PI);
+      dummy.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
+      dummy.rotation.set(t * p.spin + i, t * p.spin * 0.7, 0);
+      dummy.scale.setScalar(s);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[undefined, undefined, count]}
+      raycast={() => null}
+      frustumCulled={false}
+    >
+      <octahedronGeometry args={[0.06, 0]} />
+      <meshBasicMaterial
+        transparent
+        opacity={0.82}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        toneMapped={false}
+      />
+    </instancedMesh>
   );
 }
 
@@ -98,6 +210,7 @@ function TechPod({ pos, warmAccent = '#d9b589' }: { pos: [number, number, number
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
   return (
     <group position={pos}>
+      <ContactShadowDecal position={[0, 0.03, 0]} radius={1.35} opacity={0.36} />
       <mesh position={[0, 0.92, 0]} castShadow receiveShadow>
         <sphereGeometry args={[1.05, 24, 20]} />
         <meshStandardMaterial
@@ -214,6 +327,7 @@ export function TradingOutpostZone() {
       <ZoneInteractable zoneId="trading" radius={6.1} labelY={5.6}>
         {/* Main multi-ribbed circular metallic crystal projector base */}
         <group position={[-0.6, 0, -0.4]}>
+          <ContactShadowDecal position={[0, 0.03, 0]} radius={3.25} opacity={0.36} />
           <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[2.35, 2.85, 0.7, 24]} />
             <meshStandardMaterial
@@ -255,10 +369,9 @@ export function TradingOutpostZone() {
             const a = (i * Math.PI) / 3;
             return (
               <group key={i} rotation={[0, a, 0]}>
-                <mesh position={[2.25, 0.42, 0]} rotation={[0, 0, 0.35]} castShadow>
-                  <boxGeometry args={[0.92, 0.32, 0.42]} />
+                <RoundedBox args={[0.92, 0.32, 0.42]} radius={0.07} smoothness={3} position={[2.25, 0.42, 0]} rotation={[0, 0, 0.35]} castShadow>
                   <meshStandardMaterial color="#6d7b88" roughness={0.5} metalness={0.4} />
-                </mesh>
+                </RoundedBox>
                 <mesh position={[2.38, 0.46, 0]} rotation={[0, 0, 0.35]}>
                   <boxGeometry args={[0.55, 0.08, 0.45]} />
                   <meshStandardMaterial color="#b5f8ff" emissive="#06b6d4" emissiveIntensity={1.8} />
@@ -419,7 +532,8 @@ export function TradingOutpostZone() {
             </mesh>
           </group>
 
-          {/* Volumetric cyan holo beam + additive halo */}
+          {/* Volumetric cyan holo beam + rising data motes + additive halo */}
+          <HoloDataParticles />
           <mesh position={[0, 2.35, 0]} raycast={() => null}>
             <cylinderGeometry args={[1.65, 1.15, 3.0, 24, 1, true]} />
             <meshBasicMaterial
@@ -444,20 +558,18 @@ export function TradingOutpostZone() {
               </mesh>
             ))}
             {/* Brushed metal outer frame */}
-            <mesh castShadow receiveShadow>
-              <boxGeometry args={[2.32, 1.02, 0.09]} />
+            <RoundedBox args={[2.32, 1.02, 0.09]} radius={0.022} smoothness={2} castShadow receiveShadow>
               <meshStandardMaterial color="#7d8a96" map={metalTex.map} roughness={0.42} metalness={0.52} />
-            </mesh>
+            </RoundedBox>
             {/* Pearl-white illuminated backing plate for authentic crimson/gold/slate contrast */}
-            <mesh position={[0, 0, 0.025]}>
-              <boxGeometry args={[2.22, 0.92, 0.06]} />
+            <RoundedBox args={[2.22, 0.92, 0.06]} radius={0.022} smoothness={2} position={[0, 0, 0.025]}>
               <meshStandardMaterial
                 color="#f7f5f0"
                 emissive="#fffbf2"
                 emissiveIntensity={0.22}
                 roughness={0.38}
               />
-            </mesh>
+            </RoundedBox>
             {/* Orbi Trade logo decal plane (aspect ratio 2.40:1) */}
             <mesh position={[0, 0, 0.062]}>
               <planeGeometry args={[2.04, 0.85]} />
@@ -477,6 +589,7 @@ export function TradingOutpostZone() {
 
         {/* Secondary golden holographic cube pedestal */}
         <group position={[2.8, 0, 0.5]}>
+          <ContactShadowDecal position={[0, 0.03, 0]} radius={1.65} opacity={0.34} />
           <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[1.15, 1.35, 0.44, 16]} />
             <meshStandardMaterial
@@ -615,16 +728,15 @@ export function TradingOutpostZone() {
 
         {/* Mini live chart terminal kiosk (clear of Orbi Trade sign, ribs & rover dock) */}
         <group position={[-3.65, 0, 1.35]} rotation={[0, 0.65, 0]}>
-          <mesh position={[0, 0.45, 0]} castShadow>
-            <boxGeometry args={[0.68, 0.9, 0.42]} />
+          <ContactShadowDecal position={[0, 0.03, 0]} radius={0.75} opacity={0.34} />
+          <RoundedBox args={[0.68, 0.9, 0.42]} radius={0.08} smoothness={3} position={[0, 0.45, 0]} castShadow>
             <meshStandardMaterial color="#8d99a6" map={metalTex.map} roughness={0.45} metalness={0.42} />
-          </mesh>
+          </RoundedBox>
           <group position={[0, 0.65, 0.22]} rotation={[-0.25, 0, 0]}>
             {/* Glowing cyan bezel frame */}
-            <mesh>
-              <boxGeometry args={[0.52, 0.38, 0.032]} />
+            <RoundedBox args={[0.52, 0.38, 0.032]} radius={0.01} smoothness={2}>
               <meshStandardMaterial color="#7ff4ff" emissive="#22d3ee" emissiveIntensity={1.45} />
-            </mesh>
+            </RoundedBox>
             {/* Dark navy-slate screen backing */}
             <mesh position={[0, 0, 0.008]}>
               <boxGeometry args={[0.46, 0.32, 0.024]} />

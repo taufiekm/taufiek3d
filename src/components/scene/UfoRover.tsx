@@ -12,6 +12,7 @@ import {
   updateRoverEngine,
 } from '../../utils/sound';
 import { roverRuntime, touchInput } from '../../utils/touchInput';
+import { getContactShadowTexture } from '../../utils/proceduralTextures';
 
 // Explicit forward orientation alignment for the Tripo GLB rover mesh.
 // The Tripo GLB nose faces local +X, so -Math.PI / 2 maps it cleanly onto local +Z (direction of travel).
@@ -270,6 +271,8 @@ export interface RoverControllerProps {
 export function UfoRover({ roverRef }: RoverControllerProps) {
   const bodyTiltRef = useRef<THREE.Group | null>(null);
   const hoverRingRef = useRef<THREE.Mesh | null>(null);
+  const groundShadowRef = useRef<THREE.Mesh | null>(null);
+  const shadowMap = useMemo(() => getContactShadowTexture(), []);
 
   const initialState = usePortfolioStore.getState();
   const posRef = useRef(
@@ -468,6 +471,13 @@ export function UfoRover({ roverRef }: RoverControllerProps) {
       mat.emissiveIntensity = boosting ? 2.1 : 1.15;
     }
 
+    // Dynamic ground contact shadow hugging terrain beneath the hovering rover
+    if (groundShadowRef.current) {
+      groundShadowRef.current.position.y = targetGroundY + 0.05 - posRef.current.y;
+      const s = 1.0 + hoverBob * 0.65;
+      groundShadowRef.current.scale.set(s, s, 1);
+    }
+
     // Detect closest zone & throttle telemetry updates for Live Radar Mini-Map (~12.5 Hz)
     telemetryTimerRef.current += delta;
     if (telemetryTimerRef.current > 0.08) {
@@ -500,6 +510,25 @@ export function UfoRover({ roverRef }: RoverControllerProps) {
         position={[initialState.roverPos[0], initialState.roverPos[1], initialState.roverPos[2]]}
         rotation={[0, initialState.roverHeading, 0]}
       >
+        {/* Dynamic terrain-hugging soft contact shadow */}
+        <mesh
+          ref={groundShadowRef}
+          position={[0, -0.23, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          raycast={() => null}
+        >
+          <planeGeometry args={[3.1, 3.1]} />
+          <meshBasicMaterial
+            map={shadowMap}
+            transparent
+            opacity={0.42}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-2}
+            polygonOffsetUnits={-2}
+          />
+        </mesh>
+
         {/* Soft hover glow halo directly under the saucer */}
         <mesh
           ref={hoverRingRef}

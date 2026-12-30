@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
@@ -8,13 +9,15 @@ import {
   getStoneBrickTextures,
   getWaterRippleTextures,
 } from '../../../utils/proceduralTextures';
-import { GlowHalo, LightPool } from '../GlowHalo';
+import { isMobileDevice } from '../../../utils/device';
+import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 function PottedPlant({ pos, scale = 1 }: { pos: [number, number, number]; scale?: number }) {
   const plasterTex = useMemo(() => getPlasterTextures(), []);
   return (
     <group position={pos} scale={scale}>
+      <ContactShadowDecal position={[0, 0.02, 0]} radius={0.42} opacity={0.32} />
       <mesh position={[0, 0.22, 0]} castShadow>
         <cylinderGeometry args={[0.26, 0.2, 0.44, 12]} />
         <meshStandardMaterial color="#c97d63" map={plasterTex.map} bumpMap={plasterTex.bumpMap} bumpScale={0.09} roughness={0.82} />
@@ -46,6 +49,7 @@ function DomeUnit({
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
   return (
     <group position={pos} rotation={[0, doorAngle, 0]}>
+      <ContactShadowDecal position={[0, 0.03, 0]} radius={radius * 1.24} opacity={0.36} />
       {/* Smooth cream/white dome body with soft hand-sculpted plaster */}
       <mesh position={[0, height * 0.5, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[radius, radius * 1.04, height, 28]} />
@@ -112,10 +116,9 @@ function DomeUnit({
           <GlowHalo position={[0, 0.9, 0.42]} color="#ffd276" size={2.2} opacity={0.42} />
         )}
         {/* Step */}
-        <mesh position={[0, 0.12, 0.45]} receiveShadow castShadow>
-          <boxGeometry args={[1.38, 0.24, 0.7]} />
+        <RoundedBox args={[1.38, 0.24, 0.7]} radius={0.06} smoothness={3} position={[0, 0.12, 0.45]} receiveShadow castShadow>
           <meshStandardMaterial color="#dad2c8" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.09} roughness={0.82} />
-        </mesh>
+        </RoundedBox>
       </group>
 
       {/* Side warm glowing windows */}
@@ -133,12 +136,95 @@ function DomeUnit({
   );
 }
 
+// Serene expanding aqua ripple ring & gently rising spa mist/shimmer motes
+function PoolMistShimmer() {
+  const ringRef = useRef<THREE.Mesh | null>(null);
+  const ringMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const motesRef = useRef<THREE.InstancedMesh | null>(null);
+  const count = useMemo(() => (isMobileDevice() ? 8 : 14), []);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+
+  const motes = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        angle: (i / count) * Math.PI * 2 + (i % 3) * 0.5,
+        radius: 0.18 + ((i * 5) % 8) * 0.095,
+        speed: 0.14 + ((i * 3) % 5) * 0.024,
+        phase: (i * 0.43) % 1,
+        scale: 0.72 + (i % 3) * 0.25,
+      })),
+    [count]
+  );
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    const prog = (t % 3.2) / 3.2;
+    if (ringRef.current) {
+      ringRef.current.scale.setScalar(0.15 + prog * 0.93);
+    }
+    if (ringMatRef.current) {
+      ringMatRef.current.opacity = (1 - prog) * 0.34 * Math.min(1, prog * 5);
+    }
+
+    const mesh = motesRef.current;
+    if (!mesh) return;
+    for (let i = 0; i < count; i++) {
+      const m = motes[i];
+      const mp = (t * m.speed + m.phase) % 1;
+      const y = 0.05 + mp * 1.1;
+      const sway = Math.sin(t * 0.9 + i) * 0.08;
+      const s = m.scale * Math.sin(mp * Math.PI);
+      dummy.position.set(
+        Math.cos(m.angle) * (m.radius + sway),
+        y,
+        Math.sin(m.angle) * (m.radius - sway)
+      );
+      dummy.scale.setScalar(s);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <group position={[0, 0.18, 0]}>
+      <mesh ref={ringRef} position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+        <ringGeometry args={[0.92, 1.0, 32]} />
+        <meshBasicMaterial
+          ref={ringMatRef}
+          color="#a5f3fc"
+          transparent
+          opacity={0.2}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
+      <instancedMesh
+        ref={motesRef}
+        args={[undefined, undefined, count]}
+        raycast={() => null}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[0.048, 8, 8]} />
+        <meshBasicMaterial
+          color="#ccf7ff"
+          transparent
+          opacity={0.55}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </instancedMesh>
+    </group>
+  );
+}
+
 export function BookingPavilionZone() {
   const [x, , z] = ZONE_BY_ID.booking.position;
   const y = getTerrainHeight(x, z);
   const plasterTex = useMemo(() => getPlasterTextures(), []);
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
   const waterTex = useMemo(() => getWaterRippleTextures(), []);
+  const waterMatRef = useRef<THREE.MeshPhysicalMaterial | null>(null);
   const bookaLogoTex = useMemo(() => {
     const loader = new THREE.TextureLoader();
     const tex = loader.load(`${import.meta.env.BASE_URL}images/booka-logo.png`);
@@ -155,10 +241,13 @@ export function BookingPavilionZone() {
     };
   }, [bookaLogoTex]);
 
-  useFrame((_, rawDelta) => {
+  useFrame((state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
     waterTex.normalMap.offset.x = (waterTex.normalMap.offset.x + delta * 0.04) % 1;
     waterTex.normalMap.offset.y = (waterTex.normalMap.offset.y + delta * 0.025) % 1;
+    if (waterMatRef.current) {
+      waterMatRef.current.emissiveIntensity = 0.48 + Math.sin(state.clock.elapsedTime * 1.4) * 0.14;
+    }
   });
 
   return (
@@ -183,22 +272,20 @@ export function BookingPavilionZone() {
               </mesh>
             ))}
             {/* Soft sky-blue trim border matching dome tealBand */}
-            <mesh castShadow receiveShadow>
-              <boxGeometry args={[2.52, 0.72, 0.08]} />
+            <RoundedBox args={[2.52, 0.72, 0.08]} radius={0.025} smoothness={2} castShadow receiveShadow>
               <meshStandardMaterial color="#91c2d6" roughness={0.45} />
-            </mesh>
+            </RoundedBox>
             {/* Clean warm-white clinic signboard backing */}
-            <mesh position={[0, 0, 0.02]}>
-              <boxGeometry args={[2.42, 0.62, 0.07]} />
+            <RoundedBox args={[2.42, 0.62, 0.07]} radius={0.025} smoothness={2} position={[0, 0, 0.02]}>
               <meshStandardMaterial
                 color="#faf8f5"
                 emissive="#fffbf5"
                 emissiveIntensity={0.2}
                 roughness={0.42}
               />
-            </mesh>
+            </RoundedBox>
             {/* Booka.id logo decal plane (aspect ratio 3.95:1) */}
-            <mesh position={[0, 0, 0.06]}>
+            <mesh position={[0, 0, 0.062]}>
               <planeGeometry args={[2.22, 0.56]} />
               <meshStandardMaterial
                 map={bookaLogoTex}
@@ -227,14 +314,12 @@ export function BookingPavilionZone() {
         />
 
         {/* Interconnecting curved cream corridors */}
-        <mesh position={[-1.6, 0.9, -1.0]} rotation={[0, 0.45, 0]} castShadow receiveShadow>
-          <boxGeometry args={[2.6, 1.8, 1.65]} />
+        <RoundedBox args={[2.6, 1.8, 1.65]} radius={0.18} smoothness={3} position={[-1.6, 0.9, -1.0]} rotation={[0, 0.45, 0]} castShadow receiveShadow>
           <meshStandardMaterial color="#e8e1d7" map={plasterTex.map} bumpMap={plasterTex.bumpMap} bumpScale={0.11} roughness={0.68} />
-        </mesh>
-        <mesh position={[2.0, 0.88, 0.4]} rotation={[0, -0.58, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.65, 1.76, 2.6]} />
+        </RoundedBox>
+        <RoundedBox args={[1.65, 1.76, 2.6]} radius={0.18} smoothness={3} position={[2.0, 0.88, 0.4]} rotation={[0, -0.58, 0]} castShadow receiveShadow>
           <meshStandardMaterial color="#e8e1d7" map={plasterTex.map} bumpMap={plasterTex.bumpMap} bumpScale={0.11} roughness={0.68} />
-        </mesh>
+        </RoundedBox>
 
         {/* Serene circular glowing aqua water courtyard */}
         <group position={[-0.2, 0, 1.9]}>
@@ -245,6 +330,7 @@ export function BookingPavilionZone() {
           <mesh position={[0, 0.17, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <circleGeometry args={[1.15, 32]} />
             <meshPhysicalMaterial
+              ref={waterMatRef}
               color="#b8eef5"
               map={waterTex.map}
               normalMap={waterTex.normalMap}
@@ -259,6 +345,7 @@ export function BookingPavilionZone() {
               envMapIntensity={1.65}
             />
           </mesh>
+          <PoolMistShimmer />
         </group>
 
         {/* Courtyard potted plants & colorful clay blossom planters */}
@@ -274,10 +361,10 @@ export function BookingPavilionZone() {
           { cx: 3.6, cz: 3.9, ang: -0.72, flowers: ['#fb7185', '#a78bfa', '#fde047'] },
         ].map((bed, bi) => (
           <group key={`bed-${bi}`} position={[bed.cx, 0, bed.cz]} rotation={[0, bed.ang, 0]}>
-            <mesh position={[0, 0.16, 0]} castShadow receiveShadow>
-              <boxGeometry args={[2.1, 0.32, 0.62]} />
+            <ContactShadowDecal position={[0, 0.03, 0]} radiusX={1.35} radiusZ={0.62} opacity={0.3} />
+            <RoundedBox args={[2.1, 0.32, 0.62]} radius={0.08} smoothness={3} position={[0, 0.16, 0]} castShadow receiveShadow>
               <meshStandardMaterial color="#d8cfc6" map={stoneTex.map} normalMap={stoneTex.normalMap} normalScale={new THREE.Vector2(0.6, 0.6)} roughness={0.82} />
-            </mesh>
+            </RoundedBox>
             {bed.flowers.map((col, fi) => (
               <group key={fi} position={[-0.65 + fi * 0.65, 0.36, 0]}>
                 <mesh>

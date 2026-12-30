@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
+import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
 import { getBrushedMetalTextures, getSlateTextures } from '../../../utils/proceduralTextures';
-import { GlowHalo, LightPool } from '../GlowHalo';
+import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 export function LandingPadZone() {
@@ -15,6 +16,7 @@ export function LandingPadZone() {
   return (
     <group position={[x, y, z]}>
       <ZoneInteractable zoneId="arrival" radius={4.6} labelY={3.2}>
+        <ContactShadowDecal position={[0, 0.03, 0]} radius={4.85} opacity={0.34} />
         {/* Raised outer metallic rim */}
         <mesh position={[0, 0.08, 0]} receiveShadow castShadow>
           <cylinderGeometry args={[4.2, 4.5, 0.16, 48]} />
@@ -72,8 +74,7 @@ export function LandingPadZone() {
             position={[Math.cos(angle) * 4.08, 0.24, Math.sin(angle) * 4.08]}
             rotation={[0, -angle + Math.PI * 0.5, 0]}
           >
-            <mesh castShadow receiveShadow>
-              <boxGeometry args={[0.92, 0.28, 0.62]} />
+            <RoundedBox args={[0.92, 0.28, 0.62]} radius={0.08} smoothness={3} castShadow receiveShadow>
               <meshStandardMaterial
                 color="#8a92a0"
                 map={metalTex.map}
@@ -84,15 +85,14 @@ export function LandingPadZone() {
                 metalness={0.76}
                 envMapIntensity={1.25}
               />
-            </mesh>
-            <mesh position={[0, 0.17, 0]}>
-              <boxGeometry args={[0.58, 0.14, 0.34]} />
+            </RoundedBox>
+            <RoundedBox args={[0.58, 0.14, 0.34]} radius={0.04} smoothness={2} position={[0, 0.17, 0]}>
               <meshStandardMaterial
                 color="#fff3b0"
                 emissive="#ffca4b"
                 emissiveIntensity={1.9}
               />
-            </mesh>
+            </RoundedBox>
             <GlowHalo position={[0, 0.32, 0]} color="#ffd166" size={1.9} opacity={0.55} />
           </group>
         ))}

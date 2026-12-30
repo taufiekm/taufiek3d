@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
@@ -7,29 +8,54 @@ import {
   getAirplaneBodyTextures,
   getBrushedMetalTextures,
   getCorrugatedRoofTextures,
+  getGlowSpriteTexture,
   getPlasterTextures,
   getSlateTextures,
   getStoneBrickTextures,
   getWindsockTextures,
   getWoodPlankTextures,
 } from '../../../utils/proceduralTextures';
-import { GlowHalo } from '../GlowHalo';
+import { ContactShadowDecal, GlowHalo } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 function StylizedAirplane({ pos }: { pos: [number, number, number] }) {
+  const airframeRef = useRef<THREE.Group | null>(null);
   const propLRef = useRef<THREE.Mesh | null>(null);
   const propRRef = useRef<THREE.Mesh | null>(null);
+  const portNavMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const stbdNavMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const portHaloRef = useRef<THREE.Sprite | null>(null);
+  const stbdHaloRef = useRef<THREE.Sprite | null>(null);
   const bodyTex = useMemo(() => getAirplaneBodyTextures(), []);
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
   const clayTex = useMemo(() => getPlasterTextures(), []);
+  const glowTex = useMemo(() => getGlowSpriteTexture(), []);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
+    const t = state.clock.elapsedTime;
     if (propLRef.current) propLRef.current.rotation.z += delta * 22;
     if (propRRef.current) propRRef.current.rotation.z -= delta * 22;
+    if (airframeRef.current) {
+      airframeRef.current.position.y = Math.sin(t * 26) * 0.008;
+      airframeRef.current.rotation.z = Math.sin(t * 19) * 0.005;
+    }
+    const strobe = Math.exp(-Math.pow(((t + 0.8) % 2.6 - 0.2) / 0.07, 2));
+    if (portNavMatRef.current) portNavMatRef.current.emissiveIntensity = 1.35 + strobe * 2.4;
+    if (stbdNavMatRef.current) stbdNavMatRef.current.emissiveIntensity = 1.35 + strobe * 2.4;
+    if (portHaloRef.current) {
+      portHaloRef.current.scale.setScalar(0.58 + strobe * 0.65);
+      portHaloRef.current.material.opacity = 0.34 + strobe * 0.48;
+    }
+    if (stbdHaloRef.current) {
+      stbdHaloRef.current.scale.setScalar(0.58 + strobe * 0.65);
+      stbdHaloRef.current.material.opacity = 0.34 + strobe * 0.48;
+    }
   });
 
   return (
     <group position={pos} rotation={[0, 0.72, 0]}>
+      <ContactShadowDecal position={[0, 0.05, 0.05]} radiusX={2.15} radiusZ={1.55} opacity={0.36} />
+      <group ref={airframeRef}>
       {/* Gloss-lacquered die-cast miniature fuselage with panel lines, rivets & red trim stripe */}
       <mesh position={[0, 0.68, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.88, 1.38, 0.78]} castShadow>
         <sphereGeometry args={[0.72, 24, 18]} />
@@ -99,8 +125,7 @@ function StylizedAirplane({ pos }: { pos: [number, number, number] }) {
         />
       </mesh>
       {/* Main wings with gloss-lacquered finish */}
-      <mesh position={[0, 0.62, 0.08]} castShadow>
-        <boxGeometry args={[3.45, 0.14, 0.78]} />
+      <RoundedBox args={[3.45, 0.14, 0.78]} radius={0.05} smoothness={3} position={[0, 0.62, 0.08]} castShadow>
         <meshPhysicalMaterial
           color="#f7f3ee"
           map={bodyTex.map}
@@ -112,25 +137,60 @@ function StylizedAirplane({ pos }: { pos: [number, number, number] }) {
           clearcoatRoughness={0.22}
           envMapIntensity={1.1}
         />
-      </mesh>
+      </RoundedBox>
       {/* Red wingtips */}
-      <mesh position={[-1.62, 0.63, 0.08]}>
-        <boxGeometry args={[0.38, 0.15, 0.8]} />
+      <RoundedBox args={[0.38, 0.15, 0.8]} radius={0.05} smoothness={3} position={[-1.62, 0.63, 0.08]}>
         <meshStandardMaterial color="#d8423f" map={clayTex.map} bumpMap={clayTex.bumpMap} bumpScale={0.04} roughness={0.4} />
-      </mesh>
-      <mesh position={[1.62, 0.63, 0.08]}>
-        <boxGeometry args={[0.38, 0.15, 0.8]} />
+      </RoundedBox>
+      <RoundedBox args={[0.38, 0.15, 0.8]} radius={0.05} smoothness={3} position={[1.62, 0.63, 0.08]}>
         <meshStandardMaterial color="#d8423f" map={clayTex.map} bumpMap={clayTex.bumpMap} bumpScale={0.04} roughness={0.4} />
+      </RoundedBox>
+      {/* Port (red) & Starboard (green) wingtip navigation strobe lights */}
+      <mesh position={[-1.82, 0.63, 0.08]}>
+        <sphereGeometry args={[0.055, 10, 10]} />
+        <meshStandardMaterial
+          ref={portNavMatRef}
+          color="#ff8080"
+          emissive="#ff4d4d"
+          emissiveIntensity={1.5}
+        />
       </mesh>
+      <sprite ref={portHaloRef} position={[-1.82, 0.63, 0.08]} scale={[0.6, 0.6, 1]} raycast={() => null}>
+        <spriteMaterial
+          map={glowTex}
+          color="#ff4d4d"
+          transparent
+          opacity={0.36}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </sprite>
+      <mesh position={[1.82, 0.63, 0.08]}>
+        <sphereGeometry args={[0.055, 10, 10]} />
+        <meshStandardMaterial
+          ref={stbdNavMatRef}
+          color="#86efac"
+          emissive="#34d399"
+          emissiveIntensity={1.5}
+        />
+      </mesh>
+      <sprite ref={stbdHaloRef} position={[1.82, 0.63, 0.08]} scale={[0.6, 0.6, 1]} raycast={() => null}>
+        <spriteMaterial
+          map={glowTex}
+          color="#34d399"
+          transparent
+          opacity={0.36}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </sprite>
       {/* Tail fin & stabilizers */}
-      <mesh position={[0, 1.15, -0.88]} castShadow>
-        <boxGeometry args={[0.14, 0.92, 0.58]} />
+      <RoundedBox args={[0.14, 0.92, 0.58]} radius={0.035} smoothness={3} position={[0, 1.15, -0.88]} castShadow>
         <meshStandardMaterial color="#d8423f" map={clayTex.map} bumpMap={clayTex.bumpMap} bumpScale={0.04} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 0.78, -0.92]} castShadow>
-        <boxGeometry args={[1.28, 0.1, 0.36]} />
+      </RoundedBox>
+      <RoundedBox args={[1.28, 0.1, 0.36]} radius={0.035} smoothness={3} position={[0, 0.78, -0.92]} castShadow>
         <meshStandardMaterial color="#d8423f" map={clayTex.map} bumpMap={clayTex.bumpMap} bumpScale={0.04} roughness={0.4} />
-      </mesh>
+      </RoundedBox>
       {/* Twin props with brushed metal nacelles */}
       <group position={[-0.95, 0.58, 0.52]}>
         <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
@@ -183,6 +243,7 @@ function StylizedAirplane({ pos }: { pos: [number, number, number] }) {
         <cylinderGeometry args={[0.14, 0.14, 0.12, 12]} />
         <meshStandardMaterial color="#2f323b" roughness={0.9} />
       </mesh>
+      </group>
     </group>
   );
 }
@@ -197,6 +258,7 @@ export function AirfieldZone() {
   const woodTex = useMemo(() => getWoodPlankTextures(), []);
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
   const windsockTex = useMemo(() => getWindsockTextures(), []);
+  const glowTex = useMemo(() => getGlowSpriteTexture(), []);
   const pilotLogoTex = useMemo(() => {
     const loader = new THREE.TextureLoader();
     const tex = loader.load(`${import.meta.env.BASE_URL}images/14daypilot-logo-white.png`);
@@ -208,6 +270,8 @@ export function AirfieldZone() {
   }, []);
   const radarRef = useRef<THREE.Mesh | null>(null);
   const sockRef = useRef<THREE.Group | null>(null);
+  const towerBeaconMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const towerBeaconHaloRef = useRef<THREE.Sprite | null>(null);
 
   useEffect(() => {
     return () => {
@@ -216,9 +280,21 @@ export function AirfieldZone() {
   }, [pilotLogoTex]);
 
   useFrame((state, delta) => {
+    const t = state.clock.elapsedTime;
     if (radarRef.current) radarRef.current.rotation.y += delta * 0.9;
     if (sockRef.current) {
-      sockRef.current.rotation.y = 0.4 + Math.sin(state.clock.elapsedTime * 1.8) * 0.18;
+      sockRef.current.rotation.y = 0.4 + Math.sin(t * 1.8) * 0.18;
+    }
+    const cyc = t % 2.2;
+    const pulse =
+      Math.exp(-Math.pow((cyc - 0.25) / 0.11, 2)) +
+      0.65 * Math.exp(-Math.pow((cyc - 0.62) / 0.13, 2));
+    if (towerBeaconMatRef.current) {
+      towerBeaconMatRef.current.emissiveIntensity = 0.45 + pulse * 2.75;
+    }
+    if (towerBeaconHaloRef.current) {
+      towerBeaconHaloRef.current.scale.setScalar(0.75 + pulse * 1.05);
+      towerBeaconHaloRef.current.material.opacity = 0.12 + pulse * 0.58;
     }
   });
 
@@ -227,8 +303,7 @@ export function AirfieldZone() {
       <ZoneInteractable zoneId="pilot" radius={6.8} labelY={5.8}>
         {/* Main dark slate runway */}
         <group position={[0, 0.08, 1.4]} rotation={[0, -0.32, 0]}>
-          <mesh receiveShadow>
-            <boxGeometry args={[10.8, 0.14, 2.7]} />
+          <RoundedBox args={[10.8, 0.14, 2.7]} radius={0.04} smoothness={2} receiveShadow>
             <meshStandardMaterial
               color="#4b5059"
               map={slateTex.map}
@@ -237,10 +312,9 @@ export function AirfieldZone() {
               roughnessMap={slateTex.roughnessMap}
               roughness={0.85}
             />
-          </mesh>
+          </RoundedBox>
           {/* Apron extension toward golden trail */}
-          <mesh position={[1.4, 0, 2.15]} receiveShadow>
-            <boxGeometry args={[4.4, 0.14, 2.4]} />
+          <RoundedBox args={[4.4, 0.14, 2.4]} radius={0.04} smoothness={2} position={[1.4, 0, 2.15]} receiveShadow>
             <meshStandardMaterial
               color="#4b5059"
               map={slateTex.map}
@@ -249,7 +323,7 @@ export function AirfieldZone() {
               roughnessMap={slateTex.roughnessMap}
               roughness={0.85}
             />
-          </mesh>
+          </RoundedBox>
           {/* Threshold white stripes */}
           {[-0.9, -0.45, 0, 0.45, 0.9].map((offset, idx) => (
             <group key={idx}>
@@ -306,8 +380,9 @@ export function AirfieldZone() {
 
         {/* Blue-roofed curved hangar with corrugated roof & clay walls + wooden crates */}
         <group position={[-3.3, 0, -1.4]} rotation={[0, -0.32, 0]}>
-          <mesh position={[0, 0.95, 0]} castShadow receiveShadow>
-            <boxGeometry args={[3.4, 1.9, 2.6]} />
+          <ContactShadowDecal position={[0, 0.03, 0]} radiusX={2.45} radiusZ={1.95} opacity={0.36} />
+          <ContactShadowDecal position={[-2.12, 0.03, 0.24]} radius={0.95} opacity={0.32} />
+          <RoundedBox args={[3.4, 1.9, 2.6]} radius={0.14} smoothness={3} position={[0, 0.95, 0]} castShadow receiveShadow>
             <meshStandardMaterial
               color="#d48c6a"
               map={plasterTex.map}
@@ -316,7 +391,7 @@ export function AirfieldZone() {
               roughnessMap={plasterTex.roughnessMap}
               roughness={0.8}
             />
-          </mesh>
+          </RoundedBox>
           {/* Warm lit hangar interior */}
           <mesh position={[0, 0.85, 1.31]}>
             <boxGeometry args={[2.15, 1.48, 0.08]} />
@@ -332,22 +407,20 @@ export function AirfieldZone() {
               </mesh>
             ))}
             {/* Brushed-metal slim border frame */}
-            <mesh position={[0, 2.08, 1.42]} castShadow receiveShadow>
-              <boxGeometry args={[3.0, 0.76, 0.08]} />
+            <RoundedBox args={[3.0, 0.76, 0.08]} radius={0.028} smoothness={2} position={[0, 2.08, 1.42]} castShadow receiveShadow>
               <meshStandardMaterial
                 color="#9aa7b8"
                 map={metalTex.map}
                 roughness={0.42}
                 metalness={0.48}
               />
-            </mesh>
+            </RoundedBox>
             {/* Dark-navy high-contrast signboard backing */}
-            <mesh position={[0, 2.08, 1.44]}>
-              <boxGeometry args={[2.92, 0.68, 0.1]} />
+            <RoundedBox args={[2.92, 0.68, 0.1]} radius={0.028} smoothness={2} position={[0, 2.08, 1.44]}>
               <meshStandardMaterial color="#162136" roughness={0.48} metalness={0.28} />
-            </mesh>
+            </RoundedBox>
             {/* Crisp white & color 14DAYPILOT logo decal plane */}
-            <mesh position={[0, 2.08, 1.495]}>
+            <mesh position={[0, 2.08, 1.498]}>
               <planeGeometry args={[2.66, 0.52]} />
               <meshStandardMaterial
                 map={pilotLogoTex}
@@ -381,31 +454,27 @@ export function AirfieldZone() {
             </group>
           </group>
           {/* Interior miniature workbench & red tool chest peeking through doorway */}
-          <mesh position={[0.45, 0.35, 0.75]} castShadow>
-            <boxGeometry args={[0.92, 0.56, 0.42]} />
+          <RoundedBox args={[0.92, 0.56, 0.42]} radius={0.05} smoothness={2} position={[0.45, 0.35, 0.75]} castShadow>
             <meshStandardMaterial color="#d8423f" roughness={0.5} metalness={0.2} />
-          </mesh>
-          <mesh position={[-0.55, 0.32, 0.72]} castShadow>
-            <boxGeometry args={[0.85, 0.5, 0.4]} />
+          </RoundedBox>
+          <RoundedBox args={[0.85, 0.5, 0.4]} radius={0.05} smoothness={2} position={[-0.55, 0.32, 0.72]} castShadow>
             <meshStandardMaterial color="#a87a52" map={woodTex.map} roughness={0.8} />
-          </mesh>
+          </RoundedBox>
           {/* Small stack of textured wooden cargo crates */}
-          <mesh position={[-2.12, 0.28, 0.55]} castShadow receiveShadow>
-            <boxGeometry args={[0.56, 0.56, 0.56]} />
+          <RoundedBox args={[0.56, 0.56, 0.56]} radius={0.06} smoothness={3} position={[-2.12, 0.28, 0.55]} castShadow receiveShadow>
             <meshStandardMaterial color="#c49464" map={woodTex.map} bumpMap={woodTex.bumpMap} bumpScale={0.12} roughness={0.82} />
-          </mesh>
-          <mesh position={[-2.12, 0.28, -0.08]} rotation={[0, 0.14, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.56, 0.56, 0.56]} />
+          </RoundedBox>
+          <RoundedBox args={[0.56, 0.56, 0.56]} radius={0.06} smoothness={3} position={[-2.12, 0.28, -0.08]} rotation={[0, 0.14, 0]} castShadow receiveShadow>
             <meshStandardMaterial color="#b88858" map={woodTex.map} bumpMap={woodTex.bumpMap} bumpScale={0.12} roughness={0.82} />
-          </mesh>
-          <mesh position={[-2.08, 0.82, 0.24]} rotation={[0, -0.18, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.52, 0.52, 0.52]} />
+          </RoundedBox>
+          <RoundedBox args={[0.52, 0.52, 0.52]} radius={0.06} smoothness={3} position={[-2.08, 0.82, 0.24]} rotation={[0, -0.18, 0]} castShadow receiveShadow>
             <meshStandardMaterial color="#cfa06e" map={woodTex.map} bumpMap={woodTex.bumpMap} bumpScale={0.12} roughness={0.82} />
-          </mesh>
+          </RoundedBox>
         </group>
 
         {/* Miniature control tower with stone plinth, clay shaft & brushed metal cap */}
         <group position={[-0.8, 0, -2.9]}>
+          <ContactShadowDecal position={[0, 0.03, 0]} radius={1.45} opacity={0.36} />
           <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.92, 1.0, 0.7, 18]} />
             <meshStandardMaterial color="#c9bfb4" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.14} roughness={0.84} />
@@ -465,10 +534,29 @@ export function AirfieldZone() {
           </mesh>
           <mesh position={[-0.35, 5.52, -0.15]}>
             <sphereGeometry args={[0.09, 10, 10]} />
-            <meshStandardMaterial color="#f87171" emissive="#ef4444" emissiveIntensity={1.8} />
+            <meshStandardMaterial
+              ref={towerBeaconMatRef}
+              color="#f87171"
+              emissive="#ef4444"
+              emissiveIntensity={1.8}
+            />
           </mesh>
           <GlowHalo position={[0, 3.9, 0]} color="#ffd276" size={3.4} opacity={0.38} />
-          <GlowHalo position={[-0.35, 5.52, -0.15]} color="#f87171" size={1.2} opacity={0.58} />
+          <sprite
+            ref={towerBeaconHaloRef}
+            position={[-0.35, 5.52, -0.15]}
+            scale={[1.2, 1.2, 1]}
+            raycast={() => null}
+          >
+            <spriteMaterial
+              map={glowTex}
+              color="#f87171"
+              transparent
+              opacity={0.45}
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
+            />
+          </sprite>
           <pointLight position={[0, 3.9, 0]} color="#ffd580" intensity={4.5} distance={12} decay={2} />
         </group>
 
@@ -489,10 +577,9 @@ export function AirfieldZone() {
             <meshStandardMaterial color="#a6b0be" metalness={0.45} roughness={0.4} />
           </mesh>
           {/* Cute wooden bench */}
-          <mesh position={[-0.4, 0.24, 0.55]} castShadow>
-            <boxGeometry args={[1.15, 0.1, 0.42]} />
+          <RoundedBox args={[1.15, 0.1, 0.42]} radius={0.035} smoothness={2} position={[-0.4, 0.24, 0.55]} castShadow>
             <meshStandardMaterial color="#b88454" map={woodTex.map} roughness={0.82} />
-          </mesh>
+          </RoundedBox>
           <mesh position={[-0.85, 0.12, 0.55]} castShadow>
             <boxGeometry args={[0.1, 0.24, 0.36]} />
             <meshStandardMaterial color="#6a5442" roughness={0.85} />
@@ -505,10 +592,9 @@ export function AirfieldZone() {
 
         {/* Yellow geometric taxiway signal marker (strictly zero text) */}
         <group position={[4.5, 0.08, 1.4]} rotation={[0, -0.45, 0]}>
-          <mesh position={[0, 0.36, 0]} castShadow>
-            <boxGeometry args={[0.72, 0.48, 0.16]} />
+          <RoundedBox args={[0.72, 0.48, 0.16]} radius={0.05} smoothness={3} position={[0, 0.36, 0]} castShadow>
             <meshStandardMaterial color="#e5b33d" roughness={0.5} />
-          </mesh>
+          </RoundedBox>
           <mesh position={[-0.22, 0.1, 0]}>
             <cylinderGeometry args={[0.03, 0.03, 0.24, 6]} />
             <meshStandardMaterial color="#585e68" />

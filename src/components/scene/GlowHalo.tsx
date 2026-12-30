@@ -1,7 +1,10 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getGlowSpriteTexture } from '../../utils/proceduralTextures';
+import {
+  getContactShadowTexture,
+  getGlowSpriteTexture,
+} from '../../utils/proceduralTextures';
 
 interface GlowHaloProps {
   position: [number, number, number];
@@ -80,5 +83,44 @@ export function LightPool({
         blending={THREE.AdditiveBlending}
       />
     </mesh>
+  );
+}
+
+interface ContactShadowDecalProps {
+  position: [number, number, number];
+  radius?: number;
+  radiusX?: number;
+  radiusZ?: number;
+  opacity?: number;
+  rotation?: [number, number, number];
+}
+
+export function ContactShadowDecal({
+  position,
+  radius = 2.0,
+  radiusX,
+  radiusZ,
+  opacity = 0.36,
+  rotation = [0, 0, 0],
+}: ContactShadowDecalProps) {
+  const map = useMemo(() => getContactShadowTexture(), []);
+  const rx = radiusX ?? radius;
+  const rz = radiusZ ?? radius;
+
+  return (
+    <group position={position} rotation={rotation}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+        <planeGeometry args={[rx * 2, rz * 2]} />
+        <meshBasicMaterial
+          map={map}
+          transparent
+          opacity={opacity}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
+      </mesh>
+    </group>
   );
 }

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
@@ -9,7 +10,7 @@ import {
   getStoneBrickTextures,
   getWoodPlankTextures,
 } from '../../../utils/proceduralTextures';
-import { GlowHalo, LightPool } from '../GlowHalo';
+import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 // Clean, plain white-and-grey dome observatories.
@@ -28,6 +29,7 @@ function PlainObservatoryDome({
   const woodTex = useMemo(() => getWoodPlankTextures(), []);
   return (
     <group position={pos} scale={scale}>
+      <ContactShadowDecal position={[0, 0.03, 0]} radius={2.0} opacity={0.36} />
       {/* Circular base with soft plaster */}
       <mesh position={[0, 0.85, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[1.55, 1.68, 1.7, 28]} />
@@ -61,8 +63,7 @@ function PlainObservatoryDome({
         />
       </mesh>
       {/* Warm wooden doorway */}
-      <mesh position={[0, 0.62, 1.56]}>
-        <boxGeometry args={[0.68, 1.1, 0.14]} />
+      <RoundedBox args={[0.68, 1.1, 0.14]} radius={0.04} smoothness={2} position={[0, 0.62, 1.56]}>
         <meshStandardMaterial
           color="#b48358"
           map={woodTex.map}
@@ -72,7 +73,7 @@ function PlainObservatoryDome({
           emissiveIntensity={0.2}
           roughness={0.68}
         />
-      </mesh>
+      </RoundedBox>
 
       {withTelescope ? (
         <group position={[0.2, 2.55, 0.5]} rotation={[-0.65, 0.35, 0]}>
@@ -134,6 +135,7 @@ export function ObservatoryZone() {
   return (
     <group position={[x, y, z]}>
       <ZoneInteractable zoneId="observatory" radius={6.2} labelY={5.0}>
+        <ContactShadowDecal position={[0, 0.03, 0]} radius={6.25} opacity={0.34} />
         {/* Elevated circular stone deck with carved stone normal relief */}
         <mesh position={[0, 0.12, 0]} receiveShadow castShadow>
           <cylinderGeometry args={[5.55, 5.85, 0.24, 48]} />
@@ -153,10 +155,9 @@ export function ObservatoryZone() {
               <cylinderGeometry args={[0.11, 0.13, 0.62, 8]} />
               <meshStandardMaterial color="#d2c9c0" map={stoneTex.map} roughness={0.82} />
             </mesh>
-            <mesh position={[0, 0.34, 0]}>
-              <boxGeometry args={[0.3, 0.1, 0.3]} />
+            <RoundedBox args={[0.3, 0.1, 0.3]} radius={0.03} smoothness={2} position={[0, 0.34, 0]}>
               <meshStandardMaterial color="#dfd8d0" roughness={0.78} />
-            </mesh>
+            </RoundedBox>
           </group>
         ))}
 
@@ -235,14 +236,12 @@ export function ObservatoryZone() {
         <PlainObservatoryDome pos={[4.5, 0.1, 0.8]} scale={0.95} />
 
         {/* Small stone archway stairs approaching front edge */}
-        <mesh position={[-1.9, -0.45, 5.2]} rotation={[0.45, 0.2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.9, 0.45, 2.2]} />
+        <RoundedBox args={[1.9, 0.45, 2.2]} radius={0.08} smoothness={3} position={[-1.9, -0.45, 5.2]} rotation={[0.45, 0.2, 0]} castShadow receiveShadow>
           <meshStandardMaterial color="#b8b2ac" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.14} roughness={0.86} />
-        </mesh>
-        <mesh position={[1.9, -0.45, 5.2]} rotation={[0.45, -0.2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.9, 0.45, 2.2]} />
+        </RoundedBox>
+        <RoundedBox args={[1.9, 0.45, 2.2]} radius={0.08} smoothness={3} position={[1.9, -0.45, 5.2]} rotation={[0.45, -0.2, 0]} castShadow receiveShadow>
           <meshStandardMaterial color="#b8b2ac" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.14} roughness={0.86} />
-        </mesh>
+        </RoundedBox>
 
         {/* Warm ambient lamps on plaza rim */}
         {[

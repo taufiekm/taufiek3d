@@ -1,6 +1,13 @@
 import React, { Component, useMemo } from 'react';
 import * as THREE from 'three';
-import { Bloom, EffectComposer, N8AO, Vignette } from '@react-three/postprocessing';
+import {
+  Bloom,
+  EffectComposer,
+  N8AO,
+  ToneMapping,
+  Vignette,
+} from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { isMobileDevice } from '../../utils/device';
 
@@ -33,8 +40,8 @@ export function PostProcessingRig() {
   return (
     <PostFXErrorBoundary>
       {isMobile ? (
-        // Mobile-safe High FX: omit N8AO depth/normal pass (primary tile-GPU flicker cause)
-        // while keeping Bloom + Vignette in UnsignedByte framebuffer
+        // Mobile-safe High FX: omit N8AO (tile-GPU stability)
+        // while keeping Bloom + Vignette + ACES Filmic ToneMapping
         <EffectComposer
           multisampling={0}
           stencilBuffer={false}
@@ -49,9 +56,10 @@ export function PostProcessingRig() {
             radius={0.62}
           />
           <Vignette eskil={false} offset={0.24} darkness={0.32} />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
       ) : (
-        <EffectComposer multisampling={0} stencilBuffer={false}>
+        <EffectComposer multisampling={4} stencilBuffer={false}>
           {/* Soft lavender-indigo Ambient Occlusion matching claymation shadow bounce */}
           <N8AO
             halfRes
@@ -60,15 +68,17 @@ export function PostProcessingRig() {
             distanceFalloff={0.85}
             color="#2e1c47"
           />
-          {/* Genuine optical Bloom around golden trails, lamps, cyan crystals, and studio glow */}
+          {/* Genuine optical Bloom around golden trails, lamps, cyan holograms, and studio glow */}
           <Bloom
             mipmapBlur
             luminanceThreshold={1.06}
-            intensity={0.48}
+            intensity={0.46}
             radius={0.68}
           />
-          {/* Subtle miniature tilt-shift vignette framing */}
-          <Vignette eskil={false} offset={0.24} darkness={0.34} />
+          {/* Subtle miniature vignette framing */}
+          <Vignette eskil={false} offset={0.24} darkness={0.32} />
+          {/* True ACES Filmic tone mapping inside the EffectComposer pipeline */}
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
       )}
     </PostFXErrorBoundary>

@@ -24,32 +24,32 @@ function heightCanvasToNormalTexture(
   const outImg = outCtx.createImageData(w, h);
   const dst = outImg.data;
 
-  const sample = (x: number, y: number) => {
-    const wx = ((x % w) + w) % w;
-    const wy = ((y % h) + h) % h;
-    return src[(wy * w + wx) * 4] / 255;
-  };
-
+  const inv255 = 1 / 255;
   for (let y = 0; y < h; y++) {
+    const ym1 = (y === 0 ? h - 1 : y - 1) * w;
+    const y0 = y * w;
+    const yp1 = (y === h - 1 ? 0 : y + 1) * w;
     for (let x = 0; x < w; x++) {
-      const tl = sample(x - 1, y - 1);
-      const t = sample(x, y - 1);
-      const tr = sample(x + 1, y - 1);
-      const l = sample(x - 1, y);
-      const r = sample(x + 1, y);
-      const bl = sample(x - 1, y + 1);
-      const b = sample(x, y + 1);
-      const br = sample(x + 1, y + 1);
+      const xm1 = x === 0 ? w - 1 : x - 1;
+      const xp1 = x === w - 1 ? 0 : x + 1;
+
+      const tl = src[(ym1 + xm1) * 4] * inv255;
+      const t = src[(ym1 + x) * 4] * inv255;
+      const tr = src[(ym1 + xp1) * 4] * inv255;
+      const l = src[(y0 + xm1) * 4] * inv255;
+      const r = src[(y0 + xp1) * 4] * inv255;
+      const bl = src[(yp1 + xm1) * 4] * inv255;
+      const b = src[(yp1 + x) * 4] * inv255;
+      const br = src[(yp1 + xp1) * 4] * inv255;
 
       const dx = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
       const dy = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
-      const dz = 1.0;
-      const invLen = 1.0 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const invLen = 1.0 / Math.sqrt(dx * dx + dy * dy + 1.0);
 
-      const idx = (y * w + x) * 4;
+      const idx = (y0 + x) * 4;
       dst[idx] = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
       dst[idx + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
-      dst[idx + 2] = Math.round(((dz * invLen) * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.round((invLen * 0.5 + 0.5) * 255);
       dst[idx + 3] = 255;
     }
   }
@@ -98,6 +98,7 @@ let cachedRock: ProceduralTextureSet | null = null;
 let cachedLavender: ProceduralTextureSet | null = null;
 let cachedSlate: ProceduralTextureSet | null = null;
 let cachedGlowSprite: THREE.CanvasTexture | null = null;
+let cachedContactShadow: THREE.CanvasTexture | null = null;
 
 // HD 1024x1024 lunar / Martian space regolith with recessed micro-craters, rocky pores & dry cracks
 export function getSandTextures(): ProceduralTextureSet {
@@ -400,10 +401,10 @@ export function getRockTextures(): ProceduralTextureSet {
   return cachedRock;
 }
 
-// Soft powdery lavender mineral soil for cliff base crevices
+// HD 512px powdery lavender-quartz cliff base soil with recessed micro-dimples & mineral grit
 export function getLavenderTextures(): ProceduralTextureSet {
   if (cachedLavender) return cachedLavender;
-  const size = 256;
+  const size = 512;
   const rand = mulberry32(303);
 
   const [cMap, ctxM] = makeCanvas(size);
@@ -414,17 +415,18 @@ export function getLavenderTextures(): ProceduralTextureSet {
   ctxM.fillRect(0, 0, size, size);
   ctxB.fillStyle = '#808080';
   ctxB.fillRect(0, 0, size, size);
-  ctxR.fillStyle = '#ebebeb';
+  ctxR.fillStyle = '#eaeaea';
   ctxR.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 45; i++) {
+  // Soft mineral variation across purple dust mounds
+  for (let i = 0; i < 95; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const rad = 14 + rand() * 34;
+    const rad = 22 + rand() * 64;
     const g = ctxM.createRadialGradient(px, py, 2, px, py, rad);
     g.addColorStop(
       0,
-      i % 2 === 0 ? 'rgba(164, 134, 206, 0.25)' : 'rgba(235, 224, 248, 0.25)'
+      i % 2 === 0 ? 'rgba(148, 114, 194, 0.24)' : 'rgba(236, 224, 248, 0.24)'
     );
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctxM.fillStyle = g;
@@ -433,30 +435,58 @@ export function getLavenderTextures(): ProceduralTextureSet {
     ctxM.fill();
   }
 
-  for (let i = 0; i < 1600; i++) {
+  // Subtle recessed micro-dimples matching the HD regolith ground
+  for (let i = 0; i < 28; i++) {
+    const cx = rand() * size;
+    const cy = rand() * size;
+    const rad = 5 + rand() * 14;
+    const outerR = rad * 1.4;
+    const gM = ctxM.createRadialGradient(cx, cy, rad * 0.12, cx, cy, outerR);
+    gM.addColorStop(0, 'rgba(104, 72, 146, 0.36)');
+    gM.addColorStop(0.65, 'rgba(244, 232, 255, 0.32)');
+    gM.addColorStop(1, 'rgba(0,0,0,0)');
+    ctxM.fillStyle = gM;
+    ctxM.beginPath();
+    ctxM.arc(cx, cy, outerR, 0, Math.PI * 2);
+    ctxM.fill();
+
+    const gB = ctxB.createRadialGradient(cx, cy, rad * 0.1, cx, cy, outerR);
+    gB.addColorStop(0, 'rgba(42, 42, 42, 0.72)');
+    gB.addColorStop(0.68, 'rgba(212, 212, 212, 0.65)');
+    gB.addColorStop(1, 'rgba(128, 128, 128, 0)');
+    ctxB.fillStyle = gB;
+    ctxB.beginPath();
+    ctxB.arc(cx, cy, outerR, 0, Math.PI * 2);
+    ctxB.fill();
+  }
+
+  // Crisp rocky quartz pores & mineral grit
+  for (let i = 0; i < 7200; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const s = 1 + rand() * 1.8;
+    const s = 1.0 + rand() * 1.5;
     const dark = rand() < 0.5;
-    ctxM.fillStyle = dark ? 'rgba(128, 96, 174, 0.26)' : 'rgba(250, 242, 255, 0.28)';
+    ctxM.fillStyle = dark ? 'rgba(116, 82, 162, 0.24)' : 'rgba(252, 244, 255, 0.26)';
     ctxM.fillRect(px, py, s, s);
-    ctxB.fillStyle = dark ? 'rgba(65,65,65,0.38)' : 'rgba(205,205,205,0.35)';
+    ctxB.fillStyle = dark ? 'rgba(56,56,56,0.4)' : 'rgba(210,210,210,0.34)';
     ctxB.fillRect(px, py, s, s);
+    ctxR.fillStyle = dark ? 'rgba(246,246,246,0.35)' : 'rgba(196,196,196,0.35)';
+    ctxR.fillRect(px, py, s, s);
   }
 
   cachedLavender = {
-    map: finalizeTexture(cMap, true, 1, 1),
-    bumpMap: finalizeTexture(cBump, false, 1, 1),
-    normalMap: heightCanvasToNormalTexture(cBump, 2.4, 1, 1),
-    roughnessMap: finalizeTexture(cRough, false, 1, 1),
+    map: finalizeTexture(cMap, true, 2, 2),
+    bumpMap: finalizeTexture(cBump, false, 2, 2),
+    normalMap: heightCanvasToNormalTexture(cBump, 3.4, 2, 2),
+    roughnessMap: finalizeTexture(cRough, false, 2, 2),
   };
   return cachedLavender;
 }
 
-// Speckled volcanic slate/asphalt stone for pads, compass plaza, runway, and observatory
+// HD 512px speckled volcanic slate/asphalt stone for pads, compass plaza, runway & observatory
 export function getSlateTextures(): ProceduralTextureSet {
   if (cachedSlate) return cachedSlate;
-  const size = 256;
+  const size = 512;
   const rand = mulberry32(404);
 
   const [cMap, ctxM] = makeCanvas(size);
@@ -467,17 +497,17 @@ export function getSlateTextures(): ProceduralTextureSet {
   ctxM.fillRect(0, 0, size, size);
   ctxB.fillStyle = '#808080';
   ctxB.fillRect(0, 0, size, size);
-  ctxR.fillStyle = '#c8c8c8';
+  ctxR.fillStyle = '#c4c4c4';
   ctxR.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 64; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const rad = 16 + rand() * 40;
+    const rad = 24 + rand() * 72;
     const g = ctxM.createRadialGradient(px, py, 2, px, py, rad);
     g.addColorStop(
       0,
-      i % 2 === 0 ? 'rgba(130, 140, 160, 0.16)' : 'rgba(240, 244, 252, 0.14)'
+      i % 2 === 0 ? 'rgba(122, 132, 152, 0.18)' : 'rgba(242, 246, 255, 0.16)'
     );
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctxM.fillStyle = g;
@@ -486,23 +516,23 @@ export function getSlateTextures(): ProceduralTextureSet {
     ctxM.fill();
   }
 
-  for (let i = 0; i < 2200; i++) {
+  for (let i = 0; i < 9000; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const s = 0.8 + rand() * 1.6;
+    const s = 0.9 + rand() * 1.6;
     const dark = rand() < 0.55;
-    ctxM.fillStyle = dark ? 'rgba(70, 78, 96, 0.25)' : 'rgba(245, 248, 255, 0.2)';
+    ctxM.fillStyle = dark ? 'rgba(64, 72, 90, 0.26)' : 'rgba(245, 248, 255, 0.22)';
     ctxM.fillRect(px, py, s, s);
-    ctxB.fillStyle = dark ? 'rgba(72,72,72,0.38)' : 'rgba(190,190,190,0.32)';
+    ctxB.fillStyle = dark ? 'rgba(62,62,62,0.42)' : 'rgba(202,202,202,0.34)';
     ctxB.fillRect(px, py, s, s);
-    ctxR.fillStyle = dark ? 'rgba(235,235,235,0.4)' : 'rgba(170,170,170,0.4)';
+    ctxR.fillStyle = dark ? 'rgba(240,240,240,0.42)' : 'rgba(155,155,155,0.42)';
     ctxR.fillRect(px, py, s, s);
   }
 
   cachedSlate = {
     map: finalizeTexture(cMap, true, 2, 2),
     bumpMap: finalizeTexture(cBump, false, 2, 2),
-    normalMap: heightCanvasToNormalTexture(cBump, 2.0, 2, 2),
+    normalMap: heightCanvasToNormalTexture(cBump, 2.8, 2, 2),
     roughnessMap: finalizeTexture(cRough, false, 2, 2),
   };
   return cachedSlate;
@@ -543,10 +573,10 @@ let cachedWater: {
 let cachedAirplane: ProceduralTextureSet | null = null;
 let cachedWindsock: THREE.CanvasTexture | null = null;
 
-// Soft hand-sculpted clay / stucco plaster for domes, pods, hangar walls, and tower
+// HD 512px hand-sculpted clay / stucco plaster for domes, pods, hangar walls, and tower
 export function getPlasterTextures(): ProceduralTextureSet {
   if (cachedPlaster) return cachedPlaster;
-  const size = 256;
+  const size = 512;
   const rand = mulberry32(505);
   const [cMap, ctxM] = makeCanvas(size);
   const [cBump, ctxB] = makeCanvas(size);
@@ -560,10 +590,10 @@ export function getPlasterTextures(): ProceduralTextureSet {
   ctxR.fillRect(0, 0, size, size);
 
   // Subtle clay thumb-sculpt mottling
-  for (let i = 0; i < 95; i++) {
+  for (let i = 0; i < 160; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const rad = 10 + rand() * 32;
+    const rad = 18 + rand() * 58;
     const light = rand() > 0.45;
     const gM = ctxM.createRadialGradient(px, py, 2, px, py, rad);
     gM.addColorStop(0, light ? 'rgba(255, 252, 248, 0.28)' : 'rgba(182, 168, 156, 0.16)');
@@ -574,7 +604,7 @@ export function getPlasterTextures(): ProceduralTextureSet {
     ctxM.fill();
 
     const gB = ctxB.createRadialGradient(px, py, 2, px, py, rad);
-    gB.addColorStop(0, light ? 'rgba(195,195,195,0.22)' : 'rgba(75,75,75,0.20)');
+    gB.addColorStop(0, light ? 'rgba(198,198,198,0.22)' : 'rgba(72,72,72,0.20)');
     gB.addColorStop(1, 'rgba(0,0,0,0)');
     ctxB.fillStyle = gB;
     ctxB.beginPath();
@@ -582,23 +612,23 @@ export function getPlasterTextures(): ProceduralTextureSet {
     ctxB.fill();
   }
 
-  for (let i = 0; i < 1600; i++) {
+  for (let i = 0; i < 6000; i++) {
     const px = rand() * size;
     const py = rand() * size;
     const s = 0.8 + rand() * 1.6;
     const dark = rand() < 0.5;
     ctxM.fillStyle = dark ? 'rgba(164, 148, 138, 0.16)' : 'rgba(255, 255, 255, 0.22)';
     ctxM.fillRect(px, py, s, s);
-    ctxB.fillStyle = dark ? 'rgba(92,92,92,0.25)' : 'rgba(175,175,175,0.25)';
+    ctxB.fillStyle = dark ? 'rgba(88,88,88,0.28)' : 'rgba(182,182,182,0.26)';
     ctxB.fillRect(px, py, s, s);
-    ctxR.fillStyle = dark ? 'rgba(235,235,235,0.35)' : 'rgba(185,185,185,0.35)';
+    ctxR.fillStyle = dark ? 'rgba(238,238,238,0.36)' : 'rgba(182,182,182,0.36)';
     ctxR.fillRect(px, py, s, s);
   }
 
   cachedPlaster = {
     map: finalizeTexture(cMap, true, 1, 1),
     bumpMap: finalizeTexture(cBump, false, 1, 1),
-    normalMap: heightCanvasToNormalTexture(cBump, 2.6, 1, 1),
+    normalMap: heightCanvasToNormalTexture(cBump, 2.8, 1, 1),
     roughnessMap: finalizeTexture(cRough, false, 1, 1),
   };
   return cachedPlaster;
@@ -694,20 +724,20 @@ export function getBrushedMetalTextures(): ProceduralTextureSet {
   return cachedMetal;
 }
 
-// Parallel corrugated ribbed metal sheet for the Airfield hangar roof
+// HD 512px parallel corrugated ribbed metal sheet for the Airfield hangar roof
 export function getCorrugatedRoofTextures(): ProceduralTextureSet {
   if (cachedCorrugated) return cachedCorrugated;
-  const size = 256;
+  const size = 512;
   const [cMap, ctxM] = makeCanvas(size);
   const [cBump, ctxB] = makeCanvas(size);
   const [cRough, ctxR] = makeCanvas(size);
 
   for (let x = 0; x < size; x++) {
     const wave = Math.sin((x / size) * Math.PI * 2 * 12);
-    const bright = Math.round(212 + wave * 34);
-    const bVal = Math.round(128 + wave * 96);
-    const rVal = Math.round(138 - wave * 24);
-    ctxM.fillStyle = `rgb(${bright},${bright + 4},${Math.min(255, bright + 12)})`;
+    const bright = Math.round(212 + wave * 36);
+    const bVal = Math.round(128 + wave * 102);
+    const rVal = Math.round(136 - wave * 28);
+    ctxM.fillStyle = `rgb(${bright},${Math.min(255, bright + 4)},${Math.min(255, bright + 12)})`;
     ctxM.fillRect(x, 0, 1, size);
     ctxB.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
     ctxB.fillRect(x, 0, 1, size);
@@ -715,52 +745,54 @@ export function getCorrugatedRoofTextures(): ProceduralTextureSet {
     ctxR.fillRect(x, 0, 1, size);
   }
 
-  // Subtle cross overlap seam
-  ctxM.fillStyle = 'rgba(30, 50, 75, 0.25)';
-  ctxM.fillRect(0, 126, size, 4);
-  ctxB.fillStyle = 'rgba(40, 40, 40, 0.6)';
-  ctxB.fillRect(0, 126, size, 4);
+  // Crisp cross overlap seam
+  ctxM.fillStyle = 'rgba(28, 46, 72, 0.28)';
+  ctxM.fillRect(0, 252, size, 8);
+  ctxB.fillStyle = 'rgba(34, 34, 34, 0.68)';
+  ctxB.fillRect(0, 252, size, 8);
+  ctxR.fillStyle = 'rgba(220, 220, 220, 0.6)';
+  ctxR.fillRect(0, 252, size, 8);
 
   cachedCorrugated = {
     map: finalizeTexture(cMap, true, 2, 1),
     bumpMap: finalizeTexture(cBump, false, 2, 1),
-    normalMap: heightCanvasToNormalTexture(cBump, 4.5, 2, 1),
+    normalMap: heightCanvasToNormalTexture(cBump, 4.6, 2, 1),
     roughnessMap: finalizeTexture(cRough, false, 2, 1),
   };
   return cachedCorrugated;
 }
 
-// Warm wood planks with grain streaks and plank joints
+// HD 512px warm wood planks with fine grain streaks, recessed joints & staggered seams
 export function getWoodPlankTextures(): ProceduralTextureSet {
   if (cachedWood) return cachedWood;
-  const size = 256;
+  const size = 512;
   const rand = mulberry32(707);
   const [cMap, ctxM] = makeCanvas(size);
   const [cBump, ctxB] = makeCanvas(size);
   const [cRough, ctxR] = makeCanvas(size);
 
-  const plankH = 32;
+  const plankH = 64;
   for (let p = 0; p < size / plankH; p++) {
     const y0 = p * plankH;
-    const shade = Math.round((rand() - 0.5) * 26);
+    const shade = Math.round((rand() - 0.5) * 28);
     ctxM.fillStyle = `rgb(${216 + shade},${188 + shade},${158 + shade})`;
     ctxM.fillRect(0, y0, size, plankH);
-    ctxB.fillStyle = '#909090';
+    ctxB.fillStyle = '#929292';
     ctxB.fillRect(0, y0, size, plankH);
-    ctxR.fillStyle = '#cfcfcf';
+    ctxR.fillStyle = '#cdcdcd';
     ctxR.fillRect(0, y0, size, plankH);
 
     // Organic wood grain lines
-    for (let g = 0; g < 14; g++) {
-      const gy = y0 + 2 + rand() * (plankH - 4);
-      ctxM.strokeStyle = rand() > 0.5 ? 'rgba(130, 82, 46, 0.22)' : 'rgba(248, 226, 198, 0.20)';
-      ctxM.lineWidth = 0.8 + rand() * 1.4;
-      ctxB.strokeStyle = 'rgba(78, 78, 78, 0.28)';
-      ctxB.lineWidth = 1;
+    for (let g = 0; g < 24; g++) {
+      const gy = y0 + 3 + rand() * (plankH - 6);
+      ctxM.strokeStyle = rand() > 0.5 ? 'rgba(130, 82, 46, 0.24)' : 'rgba(248, 226, 198, 0.22)';
+      ctxM.lineWidth = 1.0 + rand() * 1.8;
+      ctxB.strokeStyle = 'rgba(72, 72, 72, 0.32)';
+      ctxB.lineWidth = 1.2;
       ctxM.beginPath();
       ctxB.beginPath();
       for (let x = 0; x <= size; x += 24) {
-        const yy = gy + Math.sin(x * 0.06 + g) * 1.6;
+        const yy = gy + Math.sin(x * 0.03 + g) * 2.6;
         if (x === 0) {
           ctxM.moveTo(x, yy);
           ctxB.moveTo(x, yy);
@@ -774,98 +806,102 @@ export function getWoodPlankTextures(): ProceduralTextureSet {
     }
 
     // Horizontal plank bevel seam
-    ctxM.fillStyle = 'rgba(84, 52, 32, 0.45)';
-    ctxM.fillRect(0, y0, size, 2);
-    ctxB.fillStyle = '#242424';
-    ctxB.fillRect(0, y0, size, 2.5);
-    ctxR.fillStyle = '#f0f0f0';
-    ctxR.fillRect(0, y0, size, 2.5);
+    ctxM.fillStyle = 'rgba(84, 52, 32, 0.48)';
+    ctxM.fillRect(0, y0, size, 4);
+    ctxB.fillStyle = '#202020';
+    ctxB.fillRect(0, y0, size, 5);
+    ctxR.fillStyle = '#f2f2f2';
+    ctxR.fillRect(0, y0, size, 5);
 
     // Staggered vertical plank joint
-    const jx = ((p * 97 + 40) % (size - 32)) + 16;
-    ctxM.fillStyle = 'rgba(84, 52, 32, 0.38)';
-    ctxM.fillRect(jx, y0, 2, plankH);
-    ctxB.fillStyle = '#2a2a2a';
-    ctxB.fillRect(jx, y0, 2, plankH);
+    const jx = ((p * 193 + 80) % (size - 64)) + 32;
+    ctxM.fillStyle = 'rgba(84, 52, 32, 0.42)';
+    ctxM.fillRect(jx, y0, 4, plankH);
+    ctxB.fillStyle = '#242424';
+    ctxB.fillRect(jx, y0, 4, plankH);
   }
 
   cachedWood = {
     map: finalizeTexture(cMap, true, 2, 2),
     bumpMap: finalizeTexture(cBump, false, 2, 2),
-    normalMap: heightCanvasToNormalTexture(cBump, 3.2, 2, 2),
+    normalMap: heightCanvasToNormalTexture(cBump, 3.4, 2, 2),
     roughnessMap: finalizeTexture(cRough, false, 2, 2),
   };
   return cachedWood;
 }
 
-// Miniature carved stone blocks with soft mortar recesses
+// HD 512px miniature carved stone blocks with chiseled mortar recesses & mineral grain
 export function getStoneBrickTextures(): ProceduralTextureSet {
   if (cachedStone) return cachedStone;
-  const size = 256;
+  const size = 512;
   const rand = mulberry32(808);
   const [cMap, ctxM] = makeCanvas(size);
   const [cBump, ctxB] = makeCanvas(size);
   const [cRough, ctxR] = makeCanvas(size);
 
-  ctxM.fillStyle = '#9e958e';
+  ctxM.fillStyle = '#9b928b';
   ctxM.fillRect(0, 0, size, size);
-  ctxB.fillStyle = '#2e2e2e';
+  ctxB.fillStyle = '#2a2a2a';
   ctxB.fillRect(0, 0, size, size);
-  ctxR.fillStyle = '#f0f0f0';
+  ctxR.fillStyle = '#f2f2f2';
   ctxR.fillRect(0, 0, size, size);
 
-  const rowH = 32;
-  const colW = 64;
+  const rowH = 64;
+  const colW = 128;
   for (let row = 0; row < size / rowH; row++) {
     const offset = row % 2 === 0 ? 0 : colW / 2;
     for (let col = -1; col <= size / colW; col++) {
-      const bx = col * colW + offset + 3;
-      const by = row * rowH + 3;
-      const bw = colW - 6;
-      const bh = rowH - 6;
-      const tone = 212 + Math.round((rand() - 0.5) * 32);
+      const bx = col * colW + offset + 6;
+      const by = row * rowH + 6;
+      const bw = colW - 12;
+      const bh = rowH - 12;
+      const tone = 212 + Math.round((rand() - 0.5) * 34);
       ctxM.fillStyle = `rgb(${tone},${tone - 5},${tone - 11})`;
       ctxM.beginPath();
-      ctxM.roundRect(bx, by, bw, bh, 5);
+      ctxM.roundRect(bx, by, bw, bh, 10);
       ctxM.fill();
 
-      const bTone = 175 + Math.round((rand() - 0.5) * 36);
+      const bTone = 178 + Math.round((rand() - 0.5) * 38);
       ctxB.fillStyle = `rgb(${bTone},${bTone},${bTone})`;
       ctxB.beginPath();
-      ctxB.roundRect(bx, by, bw, bh, 5);
+      ctxB.roundRect(bx, by, bw, bh, 10);
       ctxB.fill();
 
-      ctxR.fillStyle = '#c8c8c8';
+      ctxR.fillStyle = '#c4c4c4';
       ctxR.beginPath();
-      ctxR.roundRect(bx, by, bw, bh, 5);
+      ctxR.roundRect(bx, by, bw, bh, 10);
       ctxR.fill();
     }
   }
 
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 3600; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    ctxM.fillStyle = rand() > 0.5 ? 'rgba(255,250,245,0.18)' : 'rgba(102,92,86,0.16)';
-    ctxM.fillRect(px, py, 1.5, 1.5);
+    const s = 1.0 + rand() * 1.6;
+    const dark = rand() < 0.5;
+    ctxM.fillStyle = dark ? 'rgba(98,88,82,0.18)' : 'rgba(255,250,245,0.2)';
+    ctxM.fillRect(px, py, s, s);
+    ctxB.fillStyle = dark ? 'rgba(72,72,72,0.26)' : 'rgba(218,218,218,0.24)';
+    ctxB.fillRect(px, py, s, s);
   }
 
   cachedStone = {
     map: finalizeTexture(cMap, true, 2, 1),
     bumpMap: finalizeTexture(cBump, false, 2, 1),
-    normalMap: heightCanvasToNormalTexture(cBump, 3.8, 2, 1),
+    normalMap: heightCanvasToNormalTexture(cBump, 4.0, 2, 1),
     roughnessMap: finalizeTexture(cRough, false, 2, 1),
   };
   return cachedStone;
 }
 
-// Soft concentric water caustics & gentle ripples for Booking pool & Trading emitter pool
+// HD 512px concentric water caustics & gentle ripples for Booking pool & Trading emitter pool
 export function getWaterRippleTextures(): {
   map: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
   normalMap: THREE.CanvasTexture;
 } {
   if (cachedWater) return cachedWater;
-  const size = 256;
+  const size = 512;
   const [cMap, ctxM] = makeCanvas(size);
   const [cBump, ctxB] = makeCanvas(size);
   const c = size / 2;
@@ -875,21 +911,21 @@ export function getWaterRippleTextures(): {
   ctxB.fillStyle = '#808080';
   ctxB.fillRect(0, 0, size, size);
 
-  for (let r = 12; r < c; r += 16) {
-    ctxM.strokeStyle = `rgba(255, 255, 255, ${0.42 - r * 0.0022})`;
-    ctxM.lineWidth = 3.2;
+  for (let r = 24; r < c; r += 30) {
+    ctxM.strokeStyle = `rgba(255, 255, 255, ${0.44 - r * 0.0012})`;
+    ctxM.lineWidth = 5.5;
     ctxM.beginPath();
     ctxM.arc(c, c, r, 0, Math.PI * 2);
     ctxM.stroke();
 
-    ctxB.strokeStyle = `rgba(225, 225, 225, ${0.6 - r * 0.003})`;
-    ctxB.lineWidth = 4;
+    ctxB.strokeStyle = `rgba(232, 232, 232, ${0.64 - r * 0.0016})`;
+    ctxB.lineWidth = 7.5;
     ctxB.beginPath();
     ctxB.arc(c, c, r, 0, Math.PI * 2);
     ctxB.stroke();
   }
 
-  const grad = ctxM.createRadialGradient(c, c, 4, c, c, c);
+  const grad = ctxM.createRadialGradient(c, c, 8, c, c, c);
   grad.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
   grad.addColorStop(0.55, 'rgba(130, 232, 248, 0.15)');
   grad.addColorStop(1, 'rgba(34, 180, 212, 0.28)');
@@ -899,15 +935,15 @@ export function getWaterRippleTextures(): {
   cachedWater = {
     map: finalizeTexture(cMap, true, 1, 1),
     bumpMap: finalizeTexture(cBump, false, 1, 1),
-    normalMap: heightCanvasToNormalTexture(cBump, 2.0, 1, 1),
+    normalMap: heightCanvasToNormalTexture(cBump, 2.4, 1, 1),
   };
   return cachedWater;
 }
 
-// Satin-clay painted aircraft skin with subtle panel lines, tiny rivets & red trim stripe (zero text)
+// HD 512px satin-clay painted aircraft skin with crisp panel lines, rivets & red trim stripe (zero text)
 export function getAirplaneBodyTextures(): ProceduralTextureSet {
   if (cachedAirplane) return cachedAirplane;
-  const size = 256;
+  const size = 512;
   const [cMap, ctxM] = makeCanvas(size);
   const [cBump, ctxB] = makeCanvas(size);
   const [cRough, ctxR] = makeCanvas(size);
@@ -916,15 +952,15 @@ export function getAirplaneBodyTextures(): ProceduralTextureSet {
   ctxM.fillRect(0, 0, size, size);
   ctxB.fillStyle = '#808080';
   ctxB.fillRect(0, 0, size, size);
-  ctxR.fillStyle = '#8c8c8c';
+  ctxR.fillStyle = '#888888';
   ctxR.fillRect(0, 0, size, size);
 
-  // Subtle geometric panel seams
-  ctxM.strokeStyle = 'rgba(148, 154, 168, 0.34)';
-  ctxM.lineWidth = 1.6;
-  ctxB.strokeStyle = 'rgba(38, 38, 38, 0.55)';
-  ctxB.lineWidth = 2;
-  for (const pos of [64, 128, 192]) {
+  // Crisp geometric panel seams
+  ctxM.strokeStyle = 'rgba(138, 146, 160, 0.36)';
+  ctxM.lineWidth = 3;
+  ctxB.strokeStyle = 'rgba(32, 32, 32, 0.62)';
+  ctxB.lineWidth = 4;
+  for (const pos of [128, 256, 384]) {
     ctxM.beginPath();
     ctxM.moveTo(0, pos);
     ctxM.lineTo(size, pos);
@@ -935,30 +971,30 @@ export function getAirplaneBodyTextures(): ProceduralTextureSet {
     ctxB.stroke();
   }
   ctxM.beginPath();
-  ctxM.moveTo(128, 0);
-  ctxM.lineTo(128, size);
+  ctxM.moveTo(256, 0);
+  ctxM.lineTo(256, size);
   ctxM.stroke();
   ctxB.beginPath();
-  ctxB.moveTo(128, 0);
-  ctxB.lineTo(128, size);
+  ctxB.moveTo(256, 0);
+  ctxB.lineTo(256, size);
   ctxB.stroke();
 
-  // Subtle red fuselage/wing trim band (no letters or tail numbers)
+  // Subtle red fuselage/wing trim band + fine gold pinstripe (no letters or tail numbers)
   ctxM.fillStyle = '#d8423f';
-  ctxM.fillRect(0, 118, size, 16);
+  ctxM.fillRect(0, 236, size, 32);
   ctxM.fillStyle = '#f1c27d';
-  ctxM.fillRect(0, 114, size, 3);
+  ctxM.fillRect(0, 228, size, 6);
 
-  // Tiny aircraft rivets
-  for (let x = 16; x < size; x += 24) {
-    for (const y of [60, 68, 124, 132, 188, 196]) {
-      ctxM.fillStyle = 'rgba(120, 126, 140, 0.35)';
+  // Crisp aircraft rivets
+  for (let x = 24; x < size; x += 36) {
+    for (const y of [120, 136, 246, 266, 376, 392]) {
+      ctxM.fillStyle = 'rgba(110, 118, 132, 0.38)';
       ctxM.beginPath();
-      ctxM.arc(x, y, 1.3, 0, Math.PI * 2);
+      ctxM.arc(x, y, 2.4, 0, Math.PI * 2);
       ctxM.fill();
-      ctxB.fillStyle = 'rgba(220, 220, 220, 0.72)';
+      ctxB.fillStyle = 'rgba(228, 228, 228, 0.78)';
       ctxB.beginPath();
-      ctxB.arc(x, y, 1.3, 0, Math.PI * 2);
+      ctxB.arc(x, y, 2.4, 0, Math.PI * 2);
       ctxB.fill();
     }
   }
@@ -966,7 +1002,7 @@ export function getAirplaneBodyTextures(): ProceduralTextureSet {
   cachedAirplane = {
     map: finalizeTexture(cMap, true, 1, 1),
     bumpMap: finalizeTexture(cBump, false, 1, 1),
-    normalMap: heightCanvasToNormalTexture(cBump, 2.2, 1, 1),
+    normalMap: heightCanvasToNormalTexture(cBump, 2.5, 1, 1),
     roughnessMap: finalizeTexture(cRough, false, 1, 1),
   };
   return cachedAirplane;
@@ -989,4 +1025,25 @@ export function getWindsockTextures(): THREE.CanvasTexture {
   }
   cachedWindsock = finalizeTexture(canvas, true, 1, 1);
   return cachedWindsock;
+}
+
+// Soft radial grounding shadow decal matching the warm-plum N8AO bounce tone
+export function getContactShadowTexture(): THREE.CanvasTexture {
+  if (cachedContactShadow) return cachedContactShadow;
+  const size = 128;
+  const [canvas, ctx] = makeCanvas(size);
+  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0.0, 'rgba(34, 16, 48, 0.92)');
+  grad.addColorStop(0.42, 'rgba(38, 18, 52, 0.62)');
+  grad.addColorStop(0.72, 'rgba(42, 20, 56, 0.22)');
+  grad.addColorStop(1.0, 'rgba(42, 20, 56, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  cachedContactShadow = tex;
+  return cachedContactShadow;
 }

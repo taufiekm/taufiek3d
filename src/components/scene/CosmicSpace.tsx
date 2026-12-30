@@ -238,6 +238,47 @@ function createRingTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+// Smooth feathered gradient-alpha meteor streak texture (u=0 faded tail -> u=1 bright head)
+function createShootingStarTrailTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(w, h);
+  const data = img.data;
+
+  for (let y = 0; y < h; y++) {
+    const v = (y / (h - 1)) * 2 - 1;
+    for (let x = 0; x < w; x++) {
+      const u = x / (w - 1);
+      const along = Math.pow(u, 2.6) * Math.min(1, (1 - u) * 18);
+      const widthFactor = 0.22 + 0.78 * Math.pow(u, 1.3);
+      const across = Math.exp(-Math.pow(v / widthFactor, 2) * 5.2);
+      const alpha = Math.min(1, along * across * 1.15);
+      const core = Math.min(
+        1,
+        Math.exp(-Math.pow(v / (widthFactor * 0.45), 2) * 6.0) * Math.pow(u, 2.8) * 1.4
+      );
+      const rgb = Math.round((0.82 + 0.18 * core) * 255);
+      const idx = (y * w + x) * 4;
+      data[idx] = rgb;
+      data[idx + 1] = rgb;
+      data[idx + 2] = rgb;
+      data[idx + 3] = Math.round(alpha * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 interface ShootingStarSpec {
   start: [number, number, number];
   dir: [number, number, number];
@@ -328,12 +369,22 @@ export function CosmicSpace() {
     []
   );
   const ringTex = useMemo(() => createRingTexture(), []);
+  const trailTex = useMemo(() => createShootingStarTrailTexture(), []);
+  const normalizedDirs = useMemo(
+    () => SHOOTING_STARS.map((s) => new THREE.Vector3(...s.dir).normalize()),
+    []
+  );
 
   // Orbiting outer asteroid belt specks
   const beltRef = useRef<THREE.Group | null>(null);
   const gasGiantRef = useRef<THREE.Mesh | null>(null);
   const ringRef = useRef<THREE.Mesh | null>(null);
   const starRefs = useRef<(THREE.Group | null)[]>([]);
+  const starTrailRefs = useRef<(THREE.Group | null)[]>([]);
+  const starTrailMatARefs = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
+  const starTrailMatBRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
+  const starHeadCoreRefs = useRef<(THREE.SpriteMaterial | null)[]>([]);
+  const starHeadHaloRefs = useRef<(THREE.SpriteMaterial | null)[]>([]);
 
   const beltRocks = useMemo(() => {
     const items: { angle: number; r: number; y: number; s: number; rot: [number, number, number] }[] = [];
@@ -361,23 +412,36 @@ export function CosmicSpace() {
       const grp = starRefs.current[idx];
       if (!grp) return;
       const localT = (t + spec.offset) % spec.period;
-      const activeDur = 1.65;
+      const activeDur = 1.85;
       if (localT < activeDur) {
         const d = localT * spec.speed;
-        const nDir = new THREE.Vector3(...spec.dir).normalize();
+        const nDir = normalizedDirs[idx];
         grp.visible = true;
         grp.position.set(
           spec.start[0] + nDir.x * d,
           spec.start[1] + nDir.y * d,
           spec.start[2] + nDir.z * d
         );
-        const fade = Math.sin((localT / activeDur) * Math.PI);
-        grp.scale.setScalar(0.75 + fade * 0.45);
+        const progress = localT / activeDur;
+        const fade = Math.pow(Math.sin(progress * Math.PI), 0.78);
         grp.lookAt(
           grp.position.x + nDir.x,
           grp.position.y + nDir.y,
           grp.position.z + nDir.z
         );
+
+        const trailGrp = starTrailRefs.current[idx];
+        if (trailGrp) {
+          trailGrp.scale.set(1, 0.8 + fade * 0.35, 0.45 + fade * 0.7);
+        }
+        const matA = starTrailMatARefs.current[idx];
+        if (matA) matA.opacity = fade * 0.86;
+        const matB = starTrailMatBRefs.current[idx];
+        if (matB) matB.opacity = fade * 0.86;
+        const coreMat = starHeadCoreRefs.current[idx];
+        if (coreMat) coreMat.opacity = fade * 0.95;
+        const haloMat = starHeadHaloRefs.current[idx];
+        if (haloMat) haloMat.opacity = fade * 0.44;
       } else {
         grp.visible = false;
       }
@@ -539,7 +603,7 @@ export function CosmicSpace() {
         ))}
       </group>
 
-      {/* Animated shooting stars streaking across the deep-space sky */}
+      {/* Smooth feathered shooting stars streaking across the deep-space sky */}
       {SHOOTING_STARS.map((spec, idx) => (
         <group
           key={idx}
@@ -548,31 +612,77 @@ export function CosmicSpace() {
           }}
           visible={false}
         >
-          {/* Bright comet head */}
-          <sprite scale={[2.6, 2.6, 1]} raycast={() => null}>
+          {/* Bright compact comet head core */}
+          <sprite scale={[1.85, 1.85, 1]} raycast={() => null}>
             <spriteMaterial
+              ref={(el) => {
+                starHeadCoreRefs.current[idx] = el;
+              }}
               map={glowTex}
               color="#ffffff"
               transparent
-              opacity={0.95}
+              opacity={0}
               depthWrite={false}
               blending={THREE.AdditiveBlending}
               fog={false}
             />
           </sprite>
-          {/* Tapered glowing trail extending behind along -Z */}
-          <mesh position={[0, 0, -5.5]} rotation={[Math.PI / 2, 0, 0]} raycast={() => null}>
-            <coneGeometry args={[0.26, 11.0, 8, 1, true]} />
-            <meshBasicMaterial
+          {/* Soft tinted outer head halo */}
+          <sprite scale={[3.8, 3.8, 1]} raycast={() => null}>
+            <spriteMaterial
+              ref={(el) => {
+                starHeadHaloRefs.current[idx] = el;
+              }}
+              map={glowTex}
               color={spec.color}
               transparent
-              opacity={0.58}
+              opacity={0}
               depthWrite={false}
               blending={THREE.AdditiveBlending}
-              side={THREE.DoubleSide}
               fog={false}
             />
-          </mesh>
+          </sprite>
+          {/* Crossed feathered gradient-alpha trail ribbons extending along -Z */}
+          <group
+            ref={(el) => {
+              starTrailRefs.current[idx] = el;
+            }}
+          >
+            <mesh position={[0, 0, -7.25]} rotation={[0, -Math.PI / 2, 0]} raycast={() => null}>
+              <planeGeometry args={[14.5, 1.25]} />
+              <meshBasicMaterial
+                ref={(el) => {
+                  starTrailMatARefs.current[idx] = el;
+                }}
+                map={trailTex}
+                color={spec.color}
+                transparent
+                opacity={0}
+                depthWrite={false}
+                blending={THREE.AdditiveBlending}
+                side={THREE.DoubleSide}
+                fog={false}
+              />
+            </mesh>
+            <group rotation={[0, 0, Math.PI / 2]}>
+              <mesh position={[0, 0, -7.25]} rotation={[0, -Math.PI / 2, 0]} raycast={() => null}>
+                <planeGeometry args={[14.5, 1.25]} />
+                <meshBasicMaterial
+                  ref={(el) => {
+                    starTrailMatBRefs.current[idx] = el;
+                  }}
+                  map={trailTex}
+                  color={spec.color}
+                  transparent
+                  opacity={0}
+                  depthWrite={false}
+                  blending={THREE.AdditiveBlending}
+                  side={THREE.DoubleSide}
+                  fog={false}
+                />
+              </mesh>
+            </group>
+          </group>
         </group>
       ))}
     </group>

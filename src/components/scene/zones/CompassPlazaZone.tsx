@@ -8,20 +8,39 @@ import {
   getSlateTextures,
   getStoneBrickTextures,
 } from '../../../utils/proceduralTextures';
-import { GlowHalo, LightPool } from '../GlowHalo';
+import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 function LampPost({ pos }: { pos: [number, number, number] }) {
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
   return (
     <group position={pos}>
+      <ContactShadowDecal position={[0, 0.03, 0]} radius={0.58} opacity={0.34} />
       <mesh position={[0, 0.12, 0]} castShadow>
         <cylinderGeometry args={[0.16, 0.22, 0.24, 12]} />
-        <meshStandardMaterial color="#6b6e78" map={metalTex.map} bumpMap={metalTex.bumpMap} bumpScale={0.06} roughness={0.55} metalness={0.38} />
+        <meshStandardMaterial
+          color="#7a8290"
+          map={metalTex.map}
+          normalMap={metalTex.normalMap}
+          normalScale={new THREE.Vector2(0.55, 0.55)}
+          roughnessMap={metalTex.roughnessMap}
+          roughness={0.3}
+          metalness={0.76}
+          envMapIntensity={1.25}
+        />
       </mesh>
       <mesh position={[0, 1.0, 0]} castShadow>
         <cylinderGeometry args={[0.06, 0.09, 1.65, 10]} />
-        <meshStandardMaterial color="#5c5f6a" roughness={0.6} metalness={0.35} />
+        <meshStandardMaterial
+          color="#6c7382"
+          map={metalTex.map}
+          normalMap={metalTex.normalMap}
+          normalScale={new THREE.Vector2(0.55, 0.55)}
+          roughnessMap={metalTex.roughnessMap}
+          roughness={0.3}
+          metalness={0.76}
+          envMapIntensity={1.25}
+        />
       </mesh>
       <mesh position={[0, 1.9, 0]}>
         <sphereGeometry args={[0.19, 16, 16]} />
@@ -33,7 +52,16 @@ function LampPost({ pos }: { pos: [number, number, number] }) {
       </mesh>
       <mesh position={[0, 2.08, 0]}>
         <coneGeometry args={[0.28, 0.16, 12]} />
-        <meshStandardMaterial color="#4e525d" roughness={0.55} />
+        <meshStandardMaterial
+          color="#5c6370"
+          map={metalTex.map}
+          normalMap={metalTex.normalMap}
+          normalScale={new THREE.Vector2(0.55, 0.55)}
+          roughnessMap={metalTex.roughnessMap}
+          roughness={0.3}
+          metalness={0.76}
+          envMapIntensity={1.25}
+        />
       </mesh>
       <GlowHalo position={[0, 1.9, 0]} color="#ffd166" size={1.9} opacity={0.62} />
       <pointLight position={[0, 1.85, 0]} color="#ffd57a" intensity={2.8} distance={9} decay={2} />
@@ -57,6 +85,7 @@ export function CompassPlazaZone() {
   return (
     <group position={[x, y, z]}>
       <ZoneInteractable zoneId="hub" radius={4.4} labelY={2.8}>
+        <ContactShadowDecal position={[0, 0.03, 0]} radius={4.55} opacity={0.3} />
         {/* Outer stone border */}
         <mesh position={[0, 0.07, 0]} receiveShadow>
           <cylinderGeometry args={[4.1, 4.25, 0.14, 48]} />
@@ -67,13 +96,14 @@ export function CompassPlazaZone() {
         <mesh position={[0, 0.15, 0]} receiveShadow>
           <cylinderGeometry args={[3.72, 3.72, 0.05, 48]} />
           <meshStandardMaterial
-            color="#4d525d"
+            color="#4a505c"
             map={slateTex.map}
             normalMap={slateTex.normalMap}
-            normalScale={new THREE.Vector2(0.45, 0.45)}
+            normalScale={new THREE.Vector2(0.55, 0.55)}
             roughnessMap={slateTex.roughnessMap}
-            roughness={0.74}
-            metalness={0.2}
+            roughness={0.58}
+            metalness={0.28}
+            envMapIntensity={0.95}
           />
         </mesh>
         <LightPool position={[0, 0.21, 0]} color="#ffd675" radius={3.6} opacity={0.28} />
