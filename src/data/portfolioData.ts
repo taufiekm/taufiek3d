@@ -162,7 +162,7 @@ export const ZONES: ZoneConfig[] = [
     shortLabel: '14daypilot',
     subtitle: 'Scene 05 · Confidence Through Progress',
     position: [-13.2 * ISLAND_SCALE, 1.5 * HEIGHT_SCALE, -10.8 * ISLAND_SCALE],
-    dockOffset: [3.4, 0, 3.5],
+    dockOffset: [2.15, 0, 6.35],
     cameraOffset: [7.2, 8.2, 12.2],
     teaser: 'Every pilot starts somewhere. How do you make the next step clear?',
     accentColor: '#f87171',

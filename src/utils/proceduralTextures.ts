@@ -99,6 +99,7 @@ let cachedLavender: ProceduralTextureSet | null = null;
 let cachedSlate: ProceduralTextureSet | null = null;
 let cachedGlowSprite: THREE.CanvasTexture | null = null;
 let cachedContactShadow: THREE.CanvasTexture | null = null;
+let cachedDustPuff: THREE.CanvasTexture | null = null;
 
 // HD 1024x1024 lunar / Martian space regolith with recessed micro-craters, rocky pores & dry cracks
 export function getSandTextures(): ProceduralTextureSet {
@@ -1046,4 +1047,77 @@ export function getContactShadowTexture(): THREE.CanvasTexture {
   tex.needsUpdate = true;
   cachedContactShadow = tex;
   return cachedContactShadow;
+}
+
+// 3D-shaded volumetric billowing lunar dust puff sprite (top-light, bottom-shadow, zero hard edges)
+export function getDustPuffTexture(): THREE.CanvasTexture {
+  if (cachedDustPuff) return cachedDustPuff;
+  const size = 128;
+  const [canvas, ctx] = makeCanvas(size);
+
+  const drawLobes = (
+    lobes: { x: number; y: number; r: number }[],
+    stops: [number, string][]
+  ) => {
+    for (const l of lobes) {
+      const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+      for (const [offset, col] of stops) g.addColorStop(offset, col);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
+  // 1. Underside shadow lobes (warm dusky terracotta-plum for 3D clay volume)
+  drawLobes(
+    [
+      { x: 64, y: 74, r: 42 },
+      { x: 48, y: 72, r: 32 },
+      { x: 80, y: 72, r: 30 },
+    ],
+    [
+      [0.0, 'rgba(150, 92, 84, 0.56)'],
+      [0.52, 'rgba(158, 98, 88, 0.28)'],
+      [1.0, 'rgba(158, 98, 88, 0.0)'],
+    ]
+  );
+
+  // 2. Mid-body billowing cloud lobes
+  drawLobes(
+    [
+      { x: 64, y: 64, r: 48 },
+      { x: 46, y: 60, r: 34 },
+      { x: 82, y: 58, r: 32 },
+      { x: 56, y: 72, r: 30 },
+      { x: 74, y: 52, r: 30 },
+    ],
+    [
+      [0.0, 'rgba(246, 214, 188, 0.84)'],
+      [0.54, 'rgba(238, 198, 168, 0.35)'],
+      [1.0, 'rgba(238, 198, 168, 0.0)'],
+    ]
+  );
+
+  // 3. Sunlit top-left rim highlights
+  drawLobes(
+    [
+      { x: 54, y: 50, r: 34 },
+      { x: 70, y: 46, r: 26 },
+      { x: 46, y: 58, r: 24 },
+    ],
+    [
+      [0.0, 'rgba(255, 250, 240, 0.86)'],
+      [0.5, 'rgba(255, 245, 232, 0.38)'],
+      [1.0, 'rgba(255, 245, 232, 0.0)'],
+    ]
+  );
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  cachedDustPuff = tex;
+  return cachedDustPuff;
 }

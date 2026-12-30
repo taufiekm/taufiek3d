@@ -12,7 +12,12 @@ import {
   updateRoverEngine,
 } from '../../utils/sound';
 import { roverRuntime, touchInput } from '../../utils/touchInput';
-import { getContactShadowTexture } from '../../utils/proceduralTextures';
+import {
+  getContactShadowTexture,
+  getDustPuffTexture,
+  getGlowSpriteTexture,
+} from '../../utils/proceduralTextures';
+import { isMobileDevice } from '../../utils/device';
 
 // Explicit forward orientation alignment for the Tripo GLB rover mesh.
 // The Tripo GLB nose faces local +X, so -Math.PI / 2 maps it cleanly onto local +Z (direction of travel).
@@ -157,110 +162,401 @@ function TripoUfoRoverMesh() {
   return <primitive object={normalized} />;
 }
 
-const TRAIL_COUNT = 28;
+const PARTICLE_VERT = /* glsl */ `
+  attribute float aSize;
+  attribute float aAlpha;
+  attribute float aAngle;
+  attribute vec3 aColor;
+  uniform float uPixelRatio;
+  varying float vAlpha;
+  varying float vAngle;
+  varying vec3 vColor;
 
-interface TrailParticle {
-  pos: THREE.Vector3;
-  vel: THREE.Vector3;
+  void main() {
+    vAlpha = aAlpha;
+    vAngle = aAngle;
+    vColor = aColor;
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    if (aAlpha <= 0.001) {
+      gl_PointSize = 0.0;
+    } else {
+      gl_PointSize = clamp(aSize * (520.0 * uPixelRatio / max(1.0, -mvPosition.z)), 0.0, 210.0);
+    }
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`;
+
+const PARTICLE_FRAG = /* glsl */ `
+  uniform sampler2D uMap;
+  varying float vAlpha;
+  varying float vAngle;
+  varying vec3 vColor;
+
+  void main() {
+    float c = cos(vAngle);
+    float s = sin(vAngle);
+    vec2 p = gl_PointCoord - 0.5;
+    vec2 uv = vec2(p.x * c - p.y * s, p.x * s + p.y * c) + 0.5;
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;
+    vec4 tex = texture2D(uMap, uv);
+    float a = tex.a * vAlpha;
+    if (a < 0.01) discard;
+    gl_FragColor = vec4(tex.rgb * vColor, a);
+  }
+`;
+
+interface DustParticle {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
   age: number;
   life: number;
-  size: number;
+  baseSize: number;
+  angle: number;
+  spin: number;
+  isBoost: boolean;
 }
 
-// Single-draw-call world-space thruster sparks (boost) & warm clay dust puffs (cruise)
+interface SparkParticle {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  age: number;
+  life: number;
+  baseSize: number;
+}
+
+// Two-layer single-draw-call-per-layer billboard particle trail:
+// - Layer A: soft billowing peach-sand lunar dust clouds that expand and fade out
+// - Layer B: bright cyan/gold plasma sparks emitted only while boosting
 function RoverThrusterTrail({
   roverRef,
 }: {
   roverRef: React.MutableRefObject<THREE.Group | null>;
 }) {
-  const meshRef = useRef<THREE.InstancedMesh | null>(null);
-  const spawnTimerRef = useRef(0);
-  const nextIdxRef = useRef(0);
+  const { gl } = useThree();
+  const isMobile = useMemo(() => isMobileDevice(), []);
+  const dustCount = isMobile ? 48 : 84;
+  const sparkCount = isMobile ? 18 : 34;
 
-  const particles = useMemo<TrailParticle[]>(
+  const dustSpawnTimerRef = useRef(0);
+  const sparkSpawnTimerRef = useRef(0);
+  const dustNextRef = useRef(0);
+  const sparkNextRef = useRef(0);
+
+  const dustParticles = useMemo<DustParticle[]>(
     () =>
-      Array.from({ length: TRAIL_COUNT }, () => ({
-        pos: new THREE.Vector3(),
-        vel: new THREE.Vector3(),
+      Array.from({ length: dustCount }, () => ({
+        x: 0,
+        y: -100,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
         age: 99,
-        life: 0.5,
-        size: 0.2,
+        life: 1,
+        baseSize: 1.0,
+        angle: 0,
+        spin: 0,
+        isBoost: false,
       })),
-    []
+    [dustCount]
   );
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const colNormal = useMemo(() => new THREE.Color('#f7c694'), []);
-  const colBoost = useMemo(() => new THREE.Color('#38e8ff'), []);
-  const colBoostAlt = useMemo(() => new THREE.Color('#fde047'), []);
+
+  const sparkParticles = useMemo<SparkParticle[]>(
+    () =>
+      Array.from({ length: sparkCount }, () => ({
+        x: 0,
+        y: -100,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        age: 99,
+        life: 0.3,
+        baseSize: 0.5,
+      })),
+    [sparkCount]
+  );
+
+  const dustSystem = useMemo(() => {
+    const pos = new Float32Array(dustCount * 3);
+    const size = new Float32Array(dustCount);
+    const alpha = new Float32Array(dustCount);
+    const angle = new Float32Array(dustCount);
+    const color = new Float32Array(dustCount * 3);
+
+    const palette = [
+      new THREE.Color('#ffffff'),
+      new THREE.Color('#ffeedd'),
+      new THREE.Color('#f5d2b8'),
+    ];
+    for (let i = 0; i < dustCount; i++) {
+      const c = palette[i % palette.length];
+      color[i * 3] = c.r;
+      color[i * 3 + 1] = c.g;
+      color[i * 3 + 2] = c.b;
+      pos[i * 3 + 1] = -100;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    const posAttr = new THREE.BufferAttribute(pos, 3);
+    const sizeAttr = new THREE.BufferAttribute(size, 1);
+    const alphaAttr = new THREE.BufferAttribute(alpha, 1);
+    const angleAttr = new THREE.BufferAttribute(angle, 1);
+    posAttr.setUsage(THREE.DynamicDrawUsage);
+    sizeAttr.setUsage(THREE.DynamicDrawUsage);
+    alphaAttr.setUsage(THREE.DynamicDrawUsage);
+    angleAttr.setUsage(THREE.DynamicDrawUsage);
+
+    geo.setAttribute('position', posAttr);
+    geo.setAttribute('aSize', sizeAttr);
+    geo.setAttribute('aAlpha', alphaAttr);
+    geo.setAttribute('aAngle', angleAttr);
+    geo.setAttribute('aColor', new THREE.BufferAttribute(color, 3));
+
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: PARTICLE_VERT,
+      fragmentShader: PARTICLE_FRAG,
+      uniforms: {
+        uMap: { value: getDustPuffTexture() },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+    });
+
+    return { geo, mat, pos, size, alpha, angle, posAttr, sizeAttr, alphaAttr, angleAttr };
+  }, [dustCount]);
+
+  const sparkSystem = useMemo(() => {
+    const pos = new Float32Array(sparkCount * 3);
+    const size = new Float32Array(sparkCount);
+    const alpha = new Float32Array(sparkCount);
+    const angle = new Float32Array(sparkCount);
+    const color = new Float32Array(sparkCount * 3);
+
+    const colCyan = new THREE.Color('#38e8ff');
+    const colGold = new THREE.Color('#fde68a');
+    for (let i = 0; i < sparkCount; i++) {
+      const c = i % 2 === 0 ? colCyan : colGold;
+      color[i * 3] = c.r;
+      color[i * 3 + 1] = c.g;
+      color[i * 3 + 2] = c.b;
+      pos[i * 3 + 1] = -100;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    const posAttr = new THREE.BufferAttribute(pos, 3);
+    const sizeAttr = new THREE.BufferAttribute(size, 1);
+    const alphaAttr = new THREE.BufferAttribute(alpha, 1);
+    posAttr.setUsage(THREE.DynamicDrawUsage);
+    sizeAttr.setUsage(THREE.DynamicDrawUsage);
+    alphaAttr.setUsage(THREE.DynamicDrawUsage);
+
+    geo.setAttribute('position', posAttr);
+    geo.setAttribute('aSize', sizeAttr);
+    geo.setAttribute('aAlpha', alphaAttr);
+    geo.setAttribute('aAngle', new THREE.BufferAttribute(angle, 1));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(color, 3));
+
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: PARTICLE_VERT,
+      fragmentShader: PARTICLE_FRAG,
+      uniforms: {
+        uMap: { value: getGlowSpriteTexture() },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+
+    return { geo, mat, pos, size, alpha, posAttr, sizeAttr, alphaAttr };
+  }, [sparkCount]);
+
+  useEffect(() => {
+    return () => {
+      dustSystem.geo.dispose();
+      dustSystem.mat.dispose();
+      sparkSystem.geo.dispose();
+      sparkSystem.mat.dispose();
+    };
+  }, [dustSystem, sparkSystem]);
 
   useFrame((_, rawDelta) => {
-    const mesh = meshRef.current;
     const rover = roverRef.current;
-    if (!mesh || !rover) return;
+    if (!rover) return;
 
     const delta = Math.min(rawDelta, 0.05);
+    const pr = Math.min(gl.getPixelRatio() || 1, 2);
+    dustSystem.mat.uniforms.uPixelRatio.value = pr;
+    sparkSystem.mat.uniforms.uPixelRatio.value = pr;
+
     const { speedRatio, boosting, heading } = roverRuntime;
+    const fx = Math.sin(heading);
+    const fz = Math.cos(heading);
 
-    if (speedRatio > 0.08) {
-      spawnTimerRef.current += delta;
-      const interval = boosting ? 0.022 : 0.055;
-      if (spawnTimerRef.current >= interval) {
-        spawnTimerRef.current = 0;
-        const p = particles[nextIdxRef.current];
-        const idx = nextIdxRef.current;
-        nextIdxRef.current = (nextIdxRef.current + 1) % TRAIL_COUNT;
+    // Spawn cinematic paired billowing ground dust clouds while moving (plus gentle hover downwash)
+    if (speedRatio > 0.04) {
+      dustSpawnTimerRef.current += delta;
+      const interval = boosting ? 0.022 : 0.032;
+      if (dustSpawnTimerRef.current >= interval) {
+        dustSpawnTimerRef.current = 0;
+        for (const flank of [-1, 1] as const) {
+          const p = dustParticles[dustNextRef.current];
+          dustNextRef.current = (dustNextRef.current + 1) % dustCount;
 
-        const fx = Math.sin(heading);
-        const fz = Math.cos(heading);
-        const side = (Math.random() - 0.5) * (boosting ? 0.65 : 0.5);
-        p.pos.set(
-          rover.position.x - fx * 0.95 + fz * side,
-          rover.position.y + 0.14 + Math.random() * 0.16,
-          rover.position.z - fz * 0.95 - fx * side
-        );
-        p.vel.set(
-          -fx * (boosting ? 1.8 : 0.6) + (Math.random() - 0.5) * 0.7,
-          0.35 + Math.random() * 0.55,
-          -fz * (boosting ? 1.8 : 0.6) + (Math.random() - 0.5) * 0.7
-        );
-        p.age = 0;
-        p.life = boosting ? 0.42 + Math.random() * 0.18 : 0.52 + Math.random() * 0.22;
-        p.size = boosting ? 1.15 + Math.random() * 0.55 : 0.72 + Math.random() * 0.35;
+          const side = flank * (0.32 + Math.random() * 0.42);
+          const sx = rover.position.x - fx * (0.75 + Math.random() * 0.35) + fz * side;
+          const sz = rover.position.z - fz * (0.75 + Math.random() * 0.35) - fx * side;
+          const gy = getTerrainHeight(sx, sz);
 
-        if (boosting) {
-          mesh.setColorAt(idx, idx % 2 === 0 ? colBoost : colBoostAlt);
-        } else {
-          mesh.setColorAt(idx, colNormal);
+          p.x = sx;
+          p.y = gy + 0.36;
+          p.z = sz;
+          p.vx = -fx * (0.8 + speedRatio * 0.95) + fz * side * 0.85 + (Math.random() - 0.5) * 0.45;
+          p.vz = -fz * (0.8 + speedRatio * 0.95) - fx * side * 0.85 + (Math.random() - 0.5) * 0.45;
+          p.vy = 0.55 + Math.random() * 0.5;
+          p.age = 0;
+          p.life = 1.05 + Math.random() * 0.48;
+          p.baseSize = boosting ? 3.2 + Math.random() * 1.1 : 2.55 + Math.random() * 0.9;
+          p.angle = Math.random() * Math.PI * 2;
+          p.spin = (Math.random() - 0.5) * 1.3;
+          p.isBoost = boosting;
         }
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    } else if (speedRatio > 0.015) {
+      dustSpawnTimerRef.current += delta;
+      if (dustSpawnTimerRef.current >= 0.16) {
+        dustSpawnTimerRef.current = 0;
+        const p = dustParticles[dustNextRef.current];
+        dustNextRef.current = (dustNextRef.current + 1) % dustCount;
+
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 0.4 + Math.random() * 0.35;
+        const sx = rover.position.x + Math.cos(ang) * rad;
+        const sz = rover.position.z + Math.sin(ang) * rad;
+        const gy = getTerrainHeight(sx, sz);
+
+        p.x = sx;
+        p.y = gy + 0.3;
+        p.z = sz;
+        p.vx = Math.cos(ang) * 0.45;
+        p.vz = Math.sin(ang) * 0.45;
+        p.vy = 0.38 + Math.random() * 0.22;
+        p.age = 0;
+        p.life = 0.95 + Math.random() * 0.35;
+        p.baseSize = 2.0 + Math.random() * 0.65;
+        p.angle = Math.random() * Math.PI * 2;
+        p.spin = (Math.random() - 0.5) * 0.9;
+        p.isBoost = false;
       }
     }
 
-    for (let i = 0; i < TRAIL_COUNT; i++) {
-      const p = particles[i];
+    // Spawn cyan/gold plasma sparks strictly when boosting
+    if (boosting && speedRatio > 0.06) {
+      sparkSpawnTimerRef.current += delta;
+      if (sparkSpawnTimerRef.current >= 0.016) {
+        sparkSpawnTimerRef.current = 0;
+        const sp = sparkParticles[sparkNextRef.current];
+        sparkNextRef.current = (sparkNextRef.current + 1) % sparkCount;
+
+        const side = (Math.random() - 0.5) * 0.55;
+        sp.x = rover.position.x - fx * 0.95 + fz * side;
+        sp.y = rover.position.y + 0.24 + (Math.random() - 0.5) * 0.14;
+        sp.z = rover.position.z - fz * 0.95 - fx * side;
+        sp.vx = -fx * 3.6 + (Math.random() - 0.5) * 0.95;
+        sp.vz = -fz * 3.6 + (Math.random() - 0.5) * 0.95;
+        sp.vy = (Math.random() - 0.25) * 0.65;
+        sp.age = 0;
+        sp.life = 0.34 + Math.random() * 0.18;
+        sp.baseSize = 1.3 + Math.random() * 0.55;
+      }
+    }
+
+    // Integrate dust puffs (low-gravity drag + soft vertical hang + expansion + fade-out)
+    const drag = Math.exp(-2.4 * delta);
+    const vyDrag = Math.exp(-1.1 * delta);
+    for (let i = 0; i < dustCount; i++) {
+      const p = dustParticles[i];
+      const i3 = i * 3;
       if (p.age < p.life) {
         p.age += delta;
-        p.pos.addScaledVector(p.vel, delta);
+        p.vx *= drag;
+        p.vz *= drag;
+        p.vy *= vyDrag;
+        p.x += p.vx * delta;
+        p.y += p.vy * delta;
+        p.z += p.vz * delta;
+        p.angle += p.spin * delta;
+
         const t = Math.min(1, p.age / p.life);
-        const s = p.size * (1 - t);
-        dummy.position.copy(p.pos);
-        dummy.scale.setScalar(s);
-        dummy.rotation.set(t * 2.5 + i, t * 3.1, 0);
+        dustSystem.pos[i3] = p.x;
+        dustSystem.pos[i3 + 1] = p.y;
+        dustSystem.pos[i3 + 2] = p.z;
+        dustSystem.size[i] = p.baseSize * (0.48 + 1.28 * Math.pow(t, 0.68));
+        dustSystem.angle[i] = p.angle;
+        const fadeIn = Math.min(1, t / 0.1);
+        const fadeOut = Math.pow(1 - t, 1.3);
+        dustSystem.alpha[i] = fadeIn * fadeOut * (p.isBoost ? 0.92 : 0.82);
       } else {
-        dummy.position.set(0, -100, 0);
-        dummy.scale.setScalar(0);
+        dustSystem.alpha[i] = 0;
+        dustSystem.size[i] = 0;
       }
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
     }
-    mesh.instanceMatrix.needsUpdate = true;
+    dustSystem.posAttr.needsUpdate = true;
+    dustSystem.sizeAttr.needsUpdate = true;
+    dustSystem.alphaAttr.needsUpdate = true;
+    dustSystem.angleAttr.needsUpdate = true;
+
+    // Integrate boost sparks (crisp shrinking plasma trail)
+    for (let i = 0; i < sparkCount; i++) {
+      const sp = sparkParticles[i];
+      const i3 = i * 3;
+      if (sp.age < sp.life) {
+        sp.age += delta;
+        sp.x += sp.vx * delta;
+        sp.y += sp.vy * delta;
+        sp.z += sp.vz * delta;
+        const t = Math.min(1, sp.age / sp.life);
+        sparkSystem.pos[i3] = sp.x;
+        sparkSystem.pos[i3 + 1] = sp.y;
+        sparkSystem.pos[i3 + 2] = sp.z;
+        sparkSystem.size[i] = sp.baseSize * (1 - t);
+        sparkSystem.alpha[i] = (1 - t) * 0.92;
+      } else {
+        sparkSystem.alpha[i] = 0;
+        sparkSystem.size[i] = 0;
+      }
+    }
+    sparkSystem.posAttr.needsUpdate = true;
+    sparkSystem.sizeAttr.needsUpdate = true;
+    sparkSystem.alphaAttr.needsUpdate = true;
   });
 
   return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, TRAIL_COUNT]} frustumCulled={false}>
-      <icosahedronGeometry args={[0.18, 0]} />
-      <meshBasicMaterial transparent opacity={0.72} depthWrite={false} toneMapped={false} />
-    </instancedMesh>
+    <>
+      <points
+        geometry={dustSystem.geo}
+        material={dustSystem.mat}
+        frustumCulled={false}
+        raycast={() => null}
+      />
+      <points
+        geometry={sparkSystem.geo}
+        material={sparkSystem.mat}
+        frustumCulled={false}
+        raycast={() => null}
+      />
+    </>
   );
 }
 

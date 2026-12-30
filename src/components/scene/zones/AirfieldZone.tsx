@@ -248,6 +248,391 @@ function StylizedAirplane({ pos }: { pos: [number, number, number] }) {
   );
 }
 
+// Ground crew marshaller standing on the front-left apron waving glowing orange wands
+function NpcMarshaller({
+  position,
+  rotation = [0, 0, 0],
+}: {
+  position: [number, number, number];
+  rotation?: [number, number, number];
+}) {
+  const leftArmRef = useRef<THREE.Group | null>(null);
+  const rightArmRef = useRef<THREE.Group | null>(null);
+  const headRef = useRef<THREE.Group | null>(null);
+  const plasterTex = useMemo(() => getPlasterTextures(), []);
+  const glowTex = useMemo(() => getGlowSpriteTexture(), []);
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    const wave = Math.sin(t * 4.2);
+    if (leftArmRef.current) {
+      leftArmRef.current.rotation.x = -2.1 + wave * 0.42;
+      leftArmRef.current.rotation.z = 0.25 + Math.cos(t * 4.2) * 0.14;
+    }
+    if (rightArmRef.current) {
+      rightArmRef.current.rotation.x = -2.1 + Math.sin(t * 4.2 + 0.5) * 0.42;
+      rightArmRef.current.rotation.z = -0.25 - Math.cos(t * 4.2 + 0.5) * 0.14;
+    }
+    if (headRef.current) {
+      headRef.current.rotation.y = Math.sin(t * 1.1) * 0.14;
+      headRef.current.rotation.x = -0.06 + Math.sin(t * 2.1) * 0.04;
+    }
+  });
+
+  return (
+    <group position={position} rotation={rotation}>
+      <ContactShadowDecal position={[0, 0.01, 0]} radius={0.42} opacity={0.34} />
+      {/* Boots & legs */}
+      {[-0.1, 0.1].map((lx, i) => (
+        <group key={i} position={[lx, 0, 0]}>
+          <mesh position={[0, 0.16, 0]} castShadow>
+            <cylinderGeometry args={[0.065, 0.075, 0.32, 10]} />
+            <meshStandardMaterial color="#1f2a44" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 0.035, 0.03]} castShadow>
+            <boxGeometry args={[0.1, 0.07, 0.16]} />
+            <meshStandardMaterial color="#27272a" roughness={0.85} />
+          </mesh>
+        </group>
+      ))}
+      {/* Hi-vis yellow safety vest torso */}
+      <mesh position={[0, 0.49, 0]} castShadow>
+        <cylinderGeometry args={[0.15, 0.18, 0.38, 12]} />
+        <meshStandardMaterial color="#facc15" map={plasterTex.map} roughness={0.72} />
+      </mesh>
+      {/* Reflective silver chest band */}
+      <mesh position={[0, 0.48, 0]}>
+        <cylinderGeometry args={[0.168, 0.175, 0.055, 12]} />
+        <meshStandardMaterial color="#e2e8f0" roughness={0.35} metalness={0.35} />
+      </mesh>
+      {/* Articulated arms with glowing orange marshalling wands */}
+      <group ref={leftArmRef} position={[-0.21, 0.61, 0]}>
+        <mesh position={[0, -0.14, 0]} castShadow>
+          <cylinderGeometry args={[0.048, 0.044, 0.28, 8]} />
+          <meshStandardMaterial color="#1e3a5f" roughness={0.78} />
+        </mesh>
+        <mesh position={[0, -0.28, 0.02]}>
+          <sphereGeometry args={[0.05, 8, 8]} />
+          <meshStandardMaterial color="#f2c4a2" roughness={0.75} />
+        </mesh>
+        <mesh position={[0, -0.44, 0.04]}>
+          <cylinderGeometry args={[0.024, 0.024, 0.32, 8]} />
+          <meshStandardMaterial color="#ff7849" emissive="#ff5a1f" emissiveIntensity={2.0} />
+        </mesh>
+        <sprite position={[0, -0.52, 0.04]} scale={[0.42, 0.42, 1]} raycast={() => null}>
+          <spriteMaterial
+            map={glowTex}
+            color="#ff7849"
+            transparent
+            opacity={0.55}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </sprite>
+      </group>
+      <group ref={rightArmRef} position={[0.21, 0.61, 0]}>
+        <mesh position={[0, -0.14, 0]} castShadow>
+          <cylinderGeometry args={[0.048, 0.044, 0.28, 8]} />
+          <meshStandardMaterial color="#1e3a5f" roughness={0.78} />
+        </mesh>
+        <mesh position={[0, -0.28, 0.02]}>
+          <sphereGeometry args={[0.05, 8, 8]} />
+          <meshStandardMaterial color="#f2c4a2" roughness={0.75} />
+        </mesh>
+        <mesh position={[0, -0.44, 0.04]}>
+          <cylinderGeometry args={[0.024, 0.024, 0.32, 8]} />
+          <meshStandardMaterial color="#ff7849" emissive="#ff5a1f" emissiveIntensity={2.0} />
+        </mesh>
+        <sprite position={[0, -0.52, 0.04]} scale={[0.42, 0.42, 1]} raycast={() => null}>
+          <spriteMaterial
+            map={glowTex}
+            color="#ff7849"
+            transparent
+            opacity={0.55}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </sprite>
+      </group>
+      {/* Head with eyes, hair & red aviation earmuffs */}
+      <group ref={headRef} position={[0, 0.84, 0]}>
+        <mesh castShadow>
+          <sphereGeometry args={[0.17, 16, 14]} />
+          <meshStandardMaterial color="#f2c4a2" map={plasterTex.map} roughness={0.75} />
+        </mesh>
+        <mesh position={[-0.055, 0.02, 0.15]}>
+          <sphereGeometry args={[0.022, 8, 8]} />
+          <meshStandardMaterial color="#1e1b24" roughness={0.4} />
+        </mesh>
+        <mesh position={[0.055, 0.02, 0.15]}>
+          <sphereGeometry args={[0.022, 8, 8]} />
+          <meshStandardMaterial color="#1e1b24" roughness={0.4} />
+        </mesh>
+        <mesh position={[0, 0.06, -0.02]}>
+          <sphereGeometry args={[0.172, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
+          <meshStandardMaterial color="#3b2f2f" roughness={0.88} />
+        </mesh>
+        {/* Headset band + earcups */}
+        <mesh rotation={[0, 0, 0]}>
+          <torusGeometry args={[0.185, 0.018, 6, 18, Math.PI]} />
+          <meshStandardMaterial color="#27272a" roughness={0.6} />
+        </mesh>
+        <mesh position={[-0.18, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.06, 0.06, 0.05, 10]} />
+          <meshStandardMaterial color="#dc2626" roughness={0.5} />
+        </mesh>
+        <mesh position={[0.18, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.06, 0.06, 0.05, 10]} />
+          <meshStandardMaterial color="#dc2626" roughness={0.5} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+// Flight instructor standing beside hangar entrance with uniform cap & briefing clipboard
+function NpcFlightInstructor({
+  position,
+  rotation = [0, 0, 0],
+}: {
+  position: [number, number, number];
+  rotation?: [number, number, number];
+}) {
+  const headRef = useRef<THREE.Group | null>(null);
+  const rightArmRef = useRef<THREE.Group | null>(null);
+  const bodyRef = useRef<THREE.Group | null>(null);
+  const plasterTex = useMemo(() => getPlasterTextures(), []);
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    if (bodyRef.current) {
+      bodyRef.current.position.y = Math.sin(t * 2.2) * 0.012;
+    }
+    if (headRef.current) {
+      headRef.current.rotation.y = Math.sin(t * 0.75) * 0.32;
+      headRef.current.rotation.x = Math.sin(t * 1.5) * 0.08 + 0.04;
+    }
+    if (rightArmRef.current) {
+      const gesture = Math.max(0, Math.sin(t * 1.1));
+      rightArmRef.current.rotation.x = -0.35 - gesture * 0.65;
+      rightArmRef.current.rotation.z = -0.18 - gesture * 0.12;
+    }
+  });
+
+  return (
+    <group position={position} rotation={rotation}>
+      <ContactShadowDecal position={[0, 0.03, 0]} radius={0.42} opacity={0.34} />
+      <group ref={bodyRef}>
+        {[-0.095, 0.095].map((lx, i) => (
+          <group key={i} position={[lx, 0, 0]}>
+            <mesh position={[0, 0.18, 0]} castShadow>
+              <cylinderGeometry args={[0.064, 0.072, 0.36, 10]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.82} />
+            </mesh>
+            <mesh position={[0, 0.035, 0.03]} castShadow>
+              <boxGeometry args={[0.095, 0.07, 0.15]} />
+              <meshStandardMaterial color="#18181b" roughness={0.75} />
+            </mesh>
+          </group>
+        ))}
+        {/* Crisp white pilot shirt */}
+        <mesh position={[0, 0.53, 0]} castShadow>
+          <cylinderGeometry args={[0.15, 0.17, 0.4, 12]} />
+          <meshStandardMaterial color="#f5f2ec" map={plasterTex.map} roughness={0.68} />
+        </mesh>
+        {/* Dark tie */}
+        <mesh position={[0, 0.54, 0.158]}>
+          <boxGeometry args={[0.045, 0.24, 0.02]} />
+          <meshStandardMaterial color="#1e293b" roughness={0.7} />
+        </mesh>
+        {/* Gold shoulder epaulets */}
+        {[-0.145, 0.145].map((ex, i) => (
+          <mesh key={i} position={[ex, 0.69, 0]}>
+            <boxGeometry args={[0.09, 0.03, 0.07]} />
+            <meshStandardMaterial color="#d4af37" metalness={0.65} roughness={0.32} />
+          </mesh>
+        ))}
+        {/* Left arm holding miniature wooden clipboard */}
+        <group position={[-0.2, 0.62, 0.05]} rotation={[-0.85, 0, 0.22]}>
+          <mesh position={[0, -0.13, 0]} castShadow>
+            <cylinderGeometry args={[0.045, 0.042, 0.26, 8]} />
+            <meshStandardMaterial color="#f5f2ec" roughness={0.72} />
+          </mesh>
+          <group position={[0.04, -0.26, 0.04]} rotation={[1.15, 0.15, 0]}>
+            <mesh castShadow>
+              <boxGeometry args={[0.2, 0.26, 0.024]} />
+              <meshStandardMaterial color="#9c6b43" roughness={0.82} />
+            </mesh>
+            <mesh position={[0, 0, 0.014]}>
+              <boxGeometry args={[0.16, 0.21, 0.012]} />
+              <meshStandardMaterial color="#faf5ea" roughness={0.9} />
+            </mesh>
+          </group>
+        </group>
+        {/* Right gesturing arm */}
+        <group ref={rightArmRef} position={[0.2, 0.62, 0]}>
+          <mesh position={[0, -0.13, 0]} castShadow>
+            <cylinderGeometry args={[0.045, 0.042, 0.26, 8]} />
+            <meshStandardMaterial color="#f5f2ec" roughness={0.72} />
+          </mesh>
+          <mesh position={[0, -0.27, 0]}>
+            <sphereGeometry args={[0.048, 8, 8]} />
+            <meshStandardMaterial color="#ecc09e" roughness={0.75} />
+          </mesh>
+        </group>
+        {/* Head with navy pilot cap & gold badge */}
+        <group ref={headRef} position={[0, 0.9, 0]}>
+          <mesh castShadow>
+            <sphereGeometry args={[0.168, 16, 14]} />
+            <meshStandardMaterial color="#ecc09e" map={plasterTex.map} roughness={0.75} />
+          </mesh>
+          <mesh position={[-0.055, 0.015, 0.15]}>
+            <sphereGeometry args={[0.022, 8, 8]} />
+            <meshStandardMaterial color="#1e1b24" roughness={0.4} />
+          </mesh>
+          <mesh position={[0.055, 0.015, 0.15]}>
+            <sphereGeometry args={[0.022, 8, 8]} />
+            <meshStandardMaterial color="#1e1b24" roughness={0.4} />
+          </mesh>
+          <mesh position={[0, 0.09, 0]}>
+            <cylinderGeometry args={[0.195, 0.175, 0.1, 16]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.72} />
+          </mesh>
+          <mesh position={[0, 0.06, 0.16]} rotation={[0.15, 0, 0]}>
+            <boxGeometry args={[0.22, 0.025, 0.12]} />
+            <meshStandardMaterial color="#0f172a" roughness={0.45} />
+          </mesh>
+          <mesh position={[0, 0.105, 0.18]}>
+            <boxGeometry args={[0.07, 0.035, 0.02]} />
+            <meshStandardMaterial color="#fbbf24" metalness={0.7} roughness={0.3} />
+          </mesh>
+        </group>
+      </group>
+    </group>
+  );
+}
+
+// Cute student pilot seated on the wooden bench swinging legs & watching the runway
+function NpcStudentOnBench({ position }: { position: [number, number, number] }) {
+  const leftLegRef = useRef<THREE.Group | null>(null);
+  const rightLegRef = useRef<THREE.Group | null>(null);
+  const leftArmRef = useRef<THREE.Group | null>(null);
+  const rightArmRef = useRef<THREE.Group | null>(null);
+  const headRef = useRef<THREE.Group | null>(null);
+  const plasterTex = useMemo(() => getPlasterTextures(), []);
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    if (leftLegRef.current) leftLegRef.current.rotation.x = Math.sin(t * 2.8) * 0.22;
+    if (rightLegRef.current) rightLegRef.current.rotation.x = Math.sin(t * 2.8 + Math.PI) * 0.22;
+    if (leftArmRef.current) leftArmRef.current.rotation.x = -0.58 + Math.sin(t * 2.8) * 0.08;
+    if (rightArmRef.current) rightArmRef.current.rotation.x = -0.58 + Math.sin(t * 2.8 + Math.PI) * 0.08;
+    if (headRef.current) {
+      headRef.current.rotation.y = Math.sin(t * 0.9) * 0.28;
+      headRef.current.rotation.x = Math.sin(t * 1.4) * 0.05;
+    }
+  });
+
+  return (
+    <group position={position}>
+      {/* Seated denim thighs resting cleanly on bench top */}
+      {[-0.09, 0.09].map((tx, i) => (
+        <mesh key={i} position={[tx, 0.06, 0.08]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.058, 0.06, 0.2, 10]} />
+          <meshStandardMaterial color="#3b5b8c" roughness={0.85} />
+        </mesh>
+      ))}
+      {/* Playfully swinging calves + boots */}
+      <group ref={leftLegRef} position={[-0.09, 0.04, 0.19]}>
+        <mesh position={[0, -0.1, 0]} castShadow>
+          <cylinderGeometry args={[0.052, 0.055, 0.2, 10]} />
+          <meshStandardMaterial color="#3b5b8c" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, -0.2, 0.03]}>
+          <boxGeometry args={[0.09, 0.06, 0.13]} />
+          <meshStandardMaterial color="#3f2d21" roughness={0.85} />
+        </mesh>
+      </group>
+      <group ref={rightLegRef} position={[0.09, 0.04, 0.19]}>
+        <mesh position={[0, -0.1, 0]} castShadow>
+          <cylinderGeometry args={[0.052, 0.055, 0.2, 10]} />
+          <meshStandardMaterial color="#3b5b8c" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, -0.2, 0.03]}>
+          <boxGeometry args={[0.09, 0.06, 0.13]} />
+          <meshStandardMaterial color="#3f2d21" roughness={0.85} />
+        </mesh>
+      </group>
+      {/* Olive-brown aviator bomber jacket + cream fleece collar */}
+      <mesh position={[0, 0.27, -0.02]} castShadow>
+        <cylinderGeometry args={[0.145, 0.165, 0.34, 12]} />
+        <meshStandardMaterial color="#7c5b44" map={plasterTex.map} roughness={0.82} />
+      </mesh>
+      <mesh position={[0, 0.43, -0.02]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.12, 0.038, 8, 16]} />
+        <meshStandardMaterial color="#f0e6d2" roughness={0.92} />
+      </mesh>
+      {/* Articulated bomber jacket arms & clay hands resting neatly forward */}
+      <group ref={leftArmRef} position={[-0.175, 0.36, 0.0]} rotation={[-0.58, 0, 0.16]}>
+        <mesh position={[0, -0.12, 0]} castShadow>
+          <cylinderGeometry args={[0.044, 0.04, 0.24, 8]} />
+          <meshStandardMaterial color="#7c5b44" map={plasterTex.map} roughness={0.82} />
+        </mesh>
+        <mesh position={[0, -0.25, 0]}>
+          <sphereGeometry args={[0.046, 8, 8]} />
+          <meshStandardMaterial color="#f2c4a2" roughness={0.75} />
+        </mesh>
+      </group>
+      <group ref={rightArmRef} position={[0.175, 0.36, 0.0]} rotation={[-0.58, 0, -0.16]}>
+        <mesh position={[0, -0.12, 0]} castShadow>
+          <cylinderGeometry args={[0.044, 0.04, 0.24, 8]} />
+          <meshStandardMaterial color="#7c5b44" map={plasterTex.map} roughness={0.82} />
+        </mesh>
+        <mesh position={[0, -0.25, 0]}>
+          <sphereGeometry args={[0.046, 8, 8]} />
+          <meshStandardMaterial color="#f2c4a2" roughness={0.75} />
+        </mesh>
+      </group>
+      {/* Head with dark hair & aviator goggles resting on forehead */}
+      <group ref={headRef} position={[0, 0.59, -0.01]}>
+        <mesh castShadow>
+          <sphereGeometry args={[0.162, 16, 14]} />
+          <meshStandardMaterial color="#f2c4a2" map={plasterTex.map} roughness={0.75} />
+        </mesh>
+        <mesh position={[-0.052, 0.015, 0.145]}>
+          <sphereGeometry args={[0.022, 8, 8]} />
+          <meshStandardMaterial color="#1e1b24" roughness={0.4} />
+        </mesh>
+        <mesh position={[0.052, 0.015, 0.145]}>
+          <sphereGeometry args={[0.022, 8, 8]} />
+          <meshStandardMaterial color="#1e1b24" roughness={0.4} />
+        </mesh>
+        <mesh position={[0, 0.05, -0.02]}>
+          <sphereGeometry args={[0.166, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+          <meshStandardMaterial color="#2f241f" roughness={0.9} />
+        </mesh>
+        {/* Goggle strap + twin brass-rimmed cyan lenses */}
+        <mesh position={[0, 0.085, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.162, 0.016, 6, 18]} />
+          <meshStandardMaterial color="#3b2820" roughness={0.8} />
+        </mesh>
+        {[-0.055, 0.055].map((gx, i) => (
+          <group key={i} position={[gx, 0.085, 0.148]}>
+            <mesh>
+              <torusGeometry args={[0.04, 0.011, 6, 12]} />
+              <meshStandardMaterial color="#b0894a" metalness={0.65} roughness={0.32} />
+            </mesh>
+            <mesh>
+              <circleGeometry args={[0.035, 12]} />
+              <meshStandardMaterial color="#7dd3fc" roughness={0.18} metalness={0.3} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </group>
+  );
+}
+
 export function AirfieldZone() {
   const [x, , z] = ZONE_BY_ID.pilot.position;
   const y = getTerrainHeight(x, z);
@@ -272,6 +657,8 @@ export function AirfieldZone() {
   const sockRef = useRef<THREE.Group | null>(null);
   const towerBeaconMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
   const towerBeaconHaloRef = useRef<THREE.Sprite | null>(null);
+  const runwayLightMatRefs = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
+  const runwayHaloRefs = useRef<(THREE.Sprite | null)[]>([]);
 
   useEffect(() => {
     return () => {
@@ -295,6 +682,23 @@ export function AirfieldZone() {
     if (towerBeaconHaloRef.current) {
       towerBeaconHaloRef.current.scale.setScalar(0.75 + pulse * 1.05);
       towerBeaconHaloRef.current.material.opacity = 0.12 + pulse * 0.58;
+    }
+
+    // Sequential running-light chase wave from approach end (+4.2) toward airplane/hangar (-4.2)
+    const wavePos = 4 - ((t * 3.4) % 5);
+    for (let idx = 0; idx < 5; idx++) {
+      const d = Math.min(Math.abs(idx - wavePos), 5 - Math.abs(idx - wavePos));
+      const p = Math.exp(-d * d * 2.6);
+      for (const side of [0, 1]) {
+        const refIdx = idx * 2 + side;
+        const mat = runwayLightMatRefs.current[refIdx];
+        if (mat) mat.emissiveIntensity = 0.45 + p * 2.75;
+        const halo = runwayHaloRefs.current[refIdx];
+        if (halo) {
+          halo.scale.setScalar(0.58 + p * 0.98);
+          halo.material.opacity = 0.14 + p * 0.56;
+        }
+      }
     }
   });
 
@@ -344,24 +748,73 @@ export function AirfieldZone() {
               <meshStandardMaterial color="#ebe7e0" roughness={0.7} />
             </mesh>
           ))}
-          {/* Glowing amber runway edge lights */}
+          {/* Sequential running amber-gold runway edge lights */}
           {[-4.2, -2.1, 0, 2.1, 4.2].map((lx, idx) => (
             <group key={idx}>
               <mesh position={[lx, 0.15, -1.25]}>
                 <sphereGeometry args={[0.1, 10, 10]} />
-                <meshStandardMaterial color="#fff3b8" emissive="#fbbf24" emissiveIntensity={2.0} />
+                <meshStandardMaterial
+                  ref={(el) => {
+                    runwayLightMatRefs.current[idx * 2] = el;
+                  }}
+                  color="#fff3b8"
+                  emissive="#fbbf24"
+                  emissiveIntensity={1.6}
+                />
               </mesh>
-              <GlowHalo position={[lx, 0.22, -1.25]} color="#ffd166" size={1.05} opacity={0.48} />
+              <sprite
+                ref={(el) => {
+                  runwayHaloRefs.current[idx * 2] = el;
+                }}
+                position={[lx, 0.22, -1.25]}
+                scale={[0.95, 0.95, 1]}
+                raycast={() => null}
+              >
+                <spriteMaterial
+                  map={glowTex}
+                  color="#ffd166"
+                  transparent
+                  opacity={0.4}
+                  depthWrite={false}
+                  blending={THREE.AdditiveBlending}
+                />
+              </sprite>
               <mesh position={[lx, 0.15, 1.25]}>
                 <sphereGeometry args={[0.1, 10, 10]} />
-                <meshStandardMaterial color="#fff3b8" emissive="#fbbf24" emissiveIntensity={2.0} />
+                <meshStandardMaterial
+                  ref={(el) => {
+                    runwayLightMatRefs.current[idx * 2 + 1] = el;
+                  }}
+                  color="#fff3b8"
+                  emissive="#fbbf24"
+                  emissiveIntensity={1.6}
+                />
               </mesh>
-              <GlowHalo position={[lx, 0.22, 1.25]} color="#ffd166" size={1.05} opacity={0.48} />
+              <sprite
+                ref={(el) => {
+                  runwayHaloRefs.current[idx * 2 + 1] = el;
+                }}
+                position={[lx, 0.22, 1.25]}
+                scale={[0.95, 0.95, 1]}
+                raycast={() => null}
+              >
+                <spriteMaterial
+                  map={glowTex}
+                  color="#ffd166"
+                  transparent
+                  opacity={0.4}
+                  depthWrite={false}
+                  blending={THREE.AdditiveBlending}
+                />
+              </sprite>
             </group>
           ))}
 
           {/* Cute white-and-red stylized toy airplane */}
           <StylizedAirplane pos={[1.55, 0.08, 1.2]} />
+
+          {/* Ground crew marshaller standing directly in front of the airplane nose */}
+          <NpcMarshaller position={[2.9, 0.08, 2.74]} rotation={[0, 0.72 + Math.PI, 0]} />
 
           {/* Striped woven windsock */}
           <group position={[3.3, 0.08, -1.8]}>
@@ -470,6 +923,8 @@ export function AirfieldZone() {
           <RoundedBox args={[0.52, 0.52, 0.52]} radius={0.06} smoothness={3} position={[-2.08, 0.82, 0.24]} rotation={[0, -0.18, 0]} castShadow receiveShadow>
             <meshStandardMaterial color="#cfa06e" map={woodTex.map} bumpMap={woodTex.bumpMap} bumpScale={0.12} roughness={0.82} />
           </RoundedBox>
+          {/* Flight instructor standing beside hangar entrance */}
+          <NpcFlightInstructor position={[1.45, 0, 1.65]} rotation={[0, 0.35, 0]} />
         </group>
 
         {/* Miniature control tower with stone plinth, clay shaft & brushed metal cap */}
@@ -588,6 +1043,8 @@ export function AirfieldZone() {
             <boxGeometry args={[0.1, 0.24, 0.36]} />
             <meshStandardMaterial color="#6a5442" roughness={0.85} />
           </mesh>
+          {/* Student pilot seated on wooden bench watching runway */}
+          <NpcStudentOnBench position={[-0.25, 0.29, 0.58]} />
         </group>
 
         {/* Yellow geometric taxiway signal marker (strictly zero text) */}
