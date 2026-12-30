@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { RoundedBox } from '@react-three/drei';
+import { RoundedBox, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
@@ -12,13 +12,38 @@ import {
   getPlasterTextures,
   getRockWallTextures,
   getAsphaltTextures,
-  getStoneBrickTextures,
   getWindsockTextures,
   getWoodPlankTextures,
 } from '../../../utils/proceduralTextures';
 import { ContactShadowDecal, GlowHalo } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 import { isMobileDevice } from '../../../utils/device';
+
+const ATC_TOWER_GLB_URL = `${import.meta.env.BASE_URL}models/atc-tower.glb`;
+useGLTF.preload(ATC_TOWER_GLB_URL);
+
+function AtcTowerModel() {
+  const gltf = useGLTF(ATC_TOWER_GLB_URL);
+  const scene = useMemo(() => {
+    const cloned = gltf.scene.clone(true);
+    cloned.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        const mesh = child as THREE.Mesh;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (mat && mat.isMeshStandardMaterial) {
+          mat.color.set('#ffebd9');
+          mat.envMapIntensity = 0.78;
+          mat.needsUpdate = true;
+        }
+      }
+    });
+    return cloned;
+  }, [gltf.scene]);
+
+  return <primitive object={scene} />;
+}
 
 const NORMAL_045 = new THREE.Vector2(0.45, 0.45);
 const NORMAL_055 = new THREE.Vector2(0.55, 0.55);
@@ -647,12 +672,10 @@ export function AirfieldZone() {
   const [x, , z] = ZONE_BY_ID.pilot.position;
   const y = getTerrainHeight(x, z);
   const asphaltTex = useMemo(() => getAsphaltTextures(), []);
-  const plasterTex = useMemo(() => getPlasterTextures(), []);
   const rockWallTex = useMemo(() => getRockWallTextures(), []);
   const roofTex = useMemo(() => getCorrugatedRoofTextures(), []);
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
   const woodTex = useMemo(() => getWoodPlankTextures(), []);
-  const stoneTex = useMemo(() => getStoneBrickTextures(), []);
   const windsockTex = useMemo(() => getWindsockTextures(), []);
   const glowTex = useMemo(() => getGlowSpriteTexture(), []);
   const pilotLogoTex = useMemo(() => {
@@ -664,7 +687,6 @@ export function AirfieldZone() {
     tex.magFilter = THREE.LinearFilter;
     return tex;
   }, []);
-  const radarRef = useRef<THREE.Mesh | null>(null);
   const sockRef = useRef<THREE.Group | null>(null);
   const towerBeaconMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
   const towerBeaconHaloRef = useRef<THREE.Sprite | null>(null);
@@ -677,9 +699,8 @@ export function AirfieldZone() {
     };
   }, [pilotLogoTex]);
 
-  useFrame((state, delta) => {
+  useFrame((state) => {
     const t = state.clock.elapsedTime;
-    if (radarRef.current) radarRef.current.rotation.y += delta * 0.9;
     if (sockRef.current) {
       sockRef.current.rotation.y = 0.4 + Math.sin(t * 1.8) * 0.18;
     }
@@ -846,13 +867,42 @@ export function AirfieldZone() {
           </group>
         </group>
 
-        {/* Blue-roofed curved hangar with corrugated roof & clay walls + wooden crates */}
-        <group position={[-3.3, 0, -1.4]} rotation={[0, -0.32, 0]}>
-          <ContactShadowDecal position={[0, 0.03, 0]} radiusX={2.45} radiusZ={1.95} opacity={0.36} />
-          <ContactShadowDecal position={[-2.12, 0.03, 0.24]} radius={0.95} opacity={0.32} />
-          <RoundedBox args={[3.4, 1.9, 2.6]} radius={0.14} smoothness={3} position={[0, 0.95, 0]} castShadow receiveShadow>
+        {/* Upgraded industrial Mars-aviation hangar matching the Tripo ATC tower */}
+        <group position={[-2.35, 0, -2.49]} rotation={[0, -0.32, 0]}>
+          <ContactShadowDecal position={[0, 0.03, 0]} radiusX={2.7} radiusZ={2.1} opacity={0.4} />
+          <ContactShadowDecal position={[-2.26, 0.03, 0.26]} radius={0.95} opacity={0.34} />
+
+          {/* Heavy warm-sandstone concrete foundation plinth & recessed dark concrete bay floor */}
+          <mesh position={[0, 0.08, 0]} receiveShadow castShadow>
+            <boxGeometry args={[3.76, 0.16, 2.86]} />
             <meshStandardMaterial
-              color="#ffe6d6"
+              color="#b8a99a"
+              map={asphaltTex.map}
+              normalMap={asphaltTex.normalMap}
+              normalScale={NORMAL_085}
+              roughnessMap={asphaltTex.roughnessMap}
+              aoMap={asphaltTex.aoMap}
+              aoMapIntensity={0.6}
+              roughness={0.9}
+            />
+          </mesh>
+          <mesh position={[0, 0.16, 0]} receiveShadow>
+            <boxGeometry args={[3.55, 0.06, 2.65]} />
+            <meshStandardMaterial
+              color="#9ea4ad"
+              map={asphaltTex.map}
+              normalMap={asphaltTex.normalMap}
+              normalScale={NORMAL_085}
+              roughnessMap={asphaltTex.roughnessMap}
+              roughness={0.86}
+            />
+          </mesh>
+
+          {/* Real open recessed masonry hangar walls (left, right, back, upper header) */}
+          <mesh position={[-1.515, 1.15, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.62, 2.02, 2.75]} />
+            <meshStandardMaterial
+              color="#eed6c4"
               map={rockWallTex.map}
               normalMap={rockWallTex.normalMap}
               normalScale={NORMAL_125}
@@ -861,36 +911,206 @@ export function AirfieldZone() {
               aoMapIntensity={0.68}
               roughness={0.9}
             />
-          </RoundedBox>
-          {/* Warm lit hangar interior */}
-          <mesh position={[0, 0.85, 1.31]}>
-            <boxGeometry args={[2.15, 1.48, 0.08]} />
-            <meshStandardMaterial color="#ffe9b0" emissive="#fbbf24" emissiveIntensity={1.15} />
           </mesh>
-          {/* Illuminated 14DAYPILOT aviation hangar fascia signboard */}
+          <mesh position={[1.515, 1.15, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.62, 2.02, 2.75]} />
+            <meshStandardMaterial
+              color="#eed6c4"
+              map={rockWallTex.map}
+              normalMap={rockWallTex.normalMap}
+              normalScale={NORMAL_125}
+              roughnessMap={rockWallTex.roughnessMap}
+              aoMap={rockWallTex.aoMap}
+              aoMapIntensity={0.68}
+              roughness={0.9}
+            />
+          </mesh>
+          <mesh position={[0, 1.15, -1.255]} castShadow receiveShadow>
+            <boxGeometry args={[2.42, 2.02, 0.24]} />
+            <meshStandardMaterial
+              color="#c9a892"
+              map={rockWallTex.map}
+              normalMap={rockWallTex.normalMap}
+              normalScale={NORMAL_125}
+              roughnessMap={rockWallTex.roughnessMap}
+              aoMap={rockWallTex.aoMap}
+              aoMapIntensity={0.72}
+              roughness={0.92}
+            />
+          </mesh>
+          <mesh position={[0, 1.88, 1.265]} castShadow receiveShadow>
+            <boxGeometry args={[2.42, 0.56, 0.22]} />
+            <meshStandardMaterial
+              color="#eed6c4"
+              map={rockWallTex.map}
+              normalMap={rockWallTex.normalMap}
+              normalScale={NORMAL_125}
+              roughnessMap={rockWallTex.roughnessMap}
+              aoMap={rockWallTex.aoMap}
+              aoMapIntensity={0.68}
+              roughness={0.9}
+            />
+          </mesh>
+
+          {/* Dark slate-steel corner pilasters echoing the Tripo ATC tower */}
+          {[-1.82, 1.82].map((cx) =>
+            [-1.37, 1.37].map((cz) => (
+              <mesh key={`col-${cx}-${cz}`} position={[cx, 1.12, cz]} castShadow receiveShadow>
+                <boxGeometry args={[0.12, 2.12, 0.12]} />
+                <meshStandardMaterial
+                  color="#3c4654"
+                  map={metalTex.map}
+                  normalMap={metalTex.normalMap}
+                  normalScale={NORMAL_055}
+                  roughness={0.46}
+                  metalness={0.62}
+                />
+              </mesh>
+            ))
+          )}
+
+          {/* Steel portal frame around open hangar bay + rolled-up sectional steel door */}
+          {[-1.21, 1.21].map((jx) => (
+            <mesh key={`jamb-${jx}`} position={[jx, 0.9, 1.32]} castShadow receiveShadow>
+              <boxGeometry args={[0.11, 1.52, 0.16]} />
+              <meshStandardMaterial
+                color="#3c4654"
+                map={metalTex.map}
+                roughness={0.46}
+                metalness={0.62}
+              />
+            </mesh>
+          ))}
+          <mesh position={[0, 1.62, 1.32]} castShadow receiveShadow>
+            <boxGeometry args={[2.54, 0.12, 0.2]} />
+            <meshStandardMaterial
+              color="#3c4654"
+              map={metalTex.map}
+              roughness={0.46}
+              metalness={0.62}
+            />
+          </mesh>
+          <mesh position={[0, 1.46, 1.22]} castShadow receiveShadow>
+            <boxGeometry args={[2.36, 0.28, 0.12]} />
+            <meshStandardMaterial
+              color="#5b6c7e"
+              map={roofTex.map}
+              normalMap={roofTex.normalMap}
+              normalScale={NORMAL_085}
+              roughnessMap={roofTex.roughnessMap}
+              roughness={0.48}
+              metalness={0.58}
+            />
+          </mesh>
+
+          {/* Warm-lit interior workshop visible inside the open bay */}
           <group>
-            {/* Mounting brackets connecting sign cleanly to hangar front wall */}
-            {[-0.95, 0.95].map((bx, idx) => (
-              <mesh key={`bracket-${idx}`} position={[bx, 2.08, 1.34]}>
-                <boxGeometry args={[0.12, 0.22, 0.22]} />
-                <meshStandardMaterial color="#3c4654" roughness={0.5} metalness={0.5} />
+            {/* Wooden workbench + dark steel legs */}
+            <mesh position={[-0.25, 0.66, -0.78]} castShadow receiveShadow>
+              <boxGeometry args={[1.65, 0.08, 0.58]} />
+              <meshStandardMaterial
+                color="#a87a52"
+                map={woodTex.map}
+                normalMap={woodTex.normalMap}
+                normalScale={NORMAL_085}
+                roughness={0.82}
+              />
+            </mesh>
+            {[-0.95, 0.45].map((lx) => (
+              <mesh key={`wleg-${lx}`} position={[lx, 0.41, -0.78]}>
+                <boxGeometry args={[0.07, 0.44, 0.46]} />
+                <meshStandardMaterial color="#3c4654" roughness={0.5} metalness={0.55} />
               </mesh>
             ))}
-            {/* Brushed-metal slim border frame */}
-            <RoundedBox args={[3.0, 0.76, 0.08]} radius={0.028} smoothness={2} position={[0, 2.08, 1.42]} castShadow receiveShadow>
+            {/* Red mechanic rolling tool chest with horizontal brushed-steel drawer handles */}
+            <mesh position={[0.82, 0.48, -0.68]} castShadow receiveShadow>
+              <boxGeometry args={[0.68, 0.64, 0.44]} />
+              <meshStandardMaterial color="#c93b38" roughness={0.42} metalness={0.32} />
+            </mesh>
+            {[0.32, 0.48, 0.64].map((hy, hi) => (
+              <mesh key={`handle-${hi}`} position={[0.82, hy, -0.45]}>
+                <boxGeometry args={[0.48, 0.025, 0.025]} />
+                <meshStandardMaterial color="#d2d8e0" roughness={0.3} metalness={0.8} />
+              </mesh>
+            ))}
+            {/* Industrial oil drum */}
+            <mesh position={[-0.96, 0.42, -0.25]} castShadow receiveShadow>
+              <cylinderGeometry args={[0.18, 0.18, 0.52, 12]} />
+              <meshStandardMaterial color="#b85d3b" roughness={0.55} metalness={0.35} />
+            </mesh>
+            {/* Overhead industrial bay pendant lamp */}
+            <mesh position={[0, 1.72, -0.15]}>
+              <cylinderGeometry args={[0.015, 0.015, 0.24, 6]} />
+              <meshStandardMaterial color="#384250" roughness={0.5} metalness={0.6} />
+            </mesh>
+            <mesh position={[0, 1.6, -0.15]}>
+              <coneGeometry args={[0.24, 0.16, 12]} />
+              <meshStandardMaterial color="#3c4654" roughness={0.46} metalness={0.62} />
+            </mesh>
+            <mesh position={[0, 1.51, -0.15]}>
+              <sphereGeometry args={[0.075, 10, 10]} />
+              <meshStandardMaterial color="#fff3c8" emissive="#ffca66" emissiveIntensity={2.2} />
+            </mesh>
+            <GlowHalo position={[0, 1.35, 0.2]} color="#ffcf70" size={2.8} opacity={0.34} />
+          </group>
+
+          {/* Twin AC condenser units echoing the base of the Tripo ATC tower */}
+          {[-0.65, -0.15].map((az, ai) => (
+            <group key={`ac-${ai}`} position={[2.02, 0.34, az]}>
+              <mesh castShadow receiveShadow>
+                <boxGeometry args={[0.38, 0.36, 0.4]} />
+                <meshStandardMaterial
+                  color="#8c8b86"
+                  map={metalTex.map}
+                  normalMap={metalTex.normalMap}
+                  normalScale={NORMAL_055}
+                  roughness={0.58}
+                  metalness={0.42}
+                />
+              </mesh>
+              <mesh position={[0.195, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+                <circleGeometry args={[0.13, 14]} />
+                <meshStandardMaterial color="#2c323b" roughness={0.75} metalness={0.35} />
+              </mesh>
+            </group>
+          ))}
+
+          {/* Side steel roof-access ladder echoing the Tripo ATC tower */}
+          <group position={[1.85, 1.12, 0.45]}>
+            {[-0.14, 0.14].map((rz) => (
+              <mesh key={`rail-${rz}`} position={[0, 0, rz]}>
+                <boxGeometry args={[0.03, 1.92, 0.035]} />
+                <meshStandardMaterial color="#3a4452" roughness={0.45} metalness={0.62} />
+              </mesh>
+            ))}
+            {[0, 1, 2, 3, 4, 5].map((ri) => (
+              <mesh key={`rung-${ri}`} position={[0, -0.75 + ri * 0.3, 0]}>
+                <boxGeometry args={[0.025, 0.025, 0.28]} />
+                <meshStandardMaterial color="#3a4452" roughness={0.45} metalness={0.62} />
+              </mesh>
+            ))}
+          </group>
+
+          {/* Illuminated 14DAYPILOT aviation hangar fascia signboard + twin gooseneck floodlights */}
+          <group>
+            {[-0.95, 0.95].map((bx, idx) => (
+              <mesh key={`bracket-${idx}`} position={[bx, 2.28, 1.4]}>
+                <boxGeometry args={[0.12, 0.22, 0.22]} />
+                <meshStandardMaterial color="#3c4654" roughness={0.5} metalness={0.55} />
+              </mesh>
+            ))}
+            <RoundedBox args={[3.04, 0.78, 0.08]} radius={0.024} smoothness={2} position={[0, 2.28, 1.48]} castShadow receiveShadow>
               <meshStandardMaterial
-                color="#9aa7b8"
+                color="#3c4654"
                 map={metalTex.map}
-                roughness={0.42}
-                metalness={0.48}
+                roughness={0.44}
+                metalness={0.62}
               />
             </RoundedBox>
-            {/* Dark-navy high-contrast signboard backing */}
-            <RoundedBox args={[2.92, 0.68, 0.1]} radius={0.028} smoothness={2} position={[0, 2.08, 1.44]}>
+            <RoundedBox args={[2.92, 0.68, 0.1]} radius={0.024} smoothness={2} position={[0, 2.28, 1.5]}>
               <meshStandardMaterial color="#162136" roughness={0.48} metalness={0.28} />
             </RoundedBox>
-            {/* Crisp white & color 14DAYPILOT logo decal plane */}
-            <mesh position={[0, 2.08, 1.498]}>
+            <mesh position={[0, 2.28, 1.558]}>
               <planeGeometry args={[2.66, 0.52]} />
               <meshStandardMaterial
                 map={pilotLogoTex}
@@ -903,37 +1123,70 @@ export function AirfieldZone() {
                 metalness={0.05}
               />
             </mesh>
+            {/* Twin gooseneck floodlight arms above signboard */}
+            {[-0.92, 0.92].map((lx, li) => (
+              <group key={`goose-${li}`} position={[lx, 2.74, 1.54]}>
+                <mesh position={[0, 0, -0.09]} rotation={[Math.PI / 2, 0, 0]}>
+                  <cylinderGeometry args={[0.022, 0.022, 0.22, 8]} />
+                  <meshStandardMaterial color="#384250" roughness={0.45} metalness={0.65} />
+                </mesh>
+                <mesh position={[0, -0.04, 0.04]} rotation={[0.45, 0, 0]}>
+                  <coneGeometry args={[0.08, 0.1, 10]} />
+                  <meshStandardMaterial color="#3c4654" roughness={0.45} metalness={0.62} />
+                </mesh>
+                <mesh position={[0, -0.075, 0.055]}>
+                  <sphereGeometry args={[0.038, 8, 8]} />
+                  <meshStandardMaterial color="#fff3c4" emissive="#ffe29a" emissiveIntensity={2.0} />
+                </mesh>
+              </group>
+            ))}
           </group>
-          {/* Curved blue corrugated metal roof (bulge +Y, axis front-to-back along Z) */}
-          <group position={[0, 1.88, 0]} scale={[1.12, 0.58, 1.0]}>
+
+          {/* Weathered slate-blue corrugated arch roof with steel fascia ribs & exhaust vents */}
+          <group position={[0, 2.08, 0]} scale={[1.18, 0.56, 1.06]}>
             <group rotation={[0, Math.PI / 2, 0]}>
               <mesh rotation={[0, 0, Math.PI / 2]} castShadow receiveShadow>
                 <cylinderGeometry args={[1.65, 1.65, 2.86, 28, 1, false, 0, Math.PI]} />
                 <meshStandardMaterial
-                  color="#88b2d4"
+                  color="#6c8eae"
                   map={roofTex.map}
                   normalMap={roofTex.normalMap}
                   normalScale={NORMAL_115}
                   roughnessMap={roofTex.roughnessMap}
                   aoMap={roofTex.aoMap}
                   aoMapIntensity={0.55}
-                  roughness={0.42}
-                  metalness={0.55}
-                  envMapIntensity={1.15}
+                  roughness={0.48}
+                  metalness={0.56}
+                  envMapIntensity={1.08}
                   side={THREE.DoubleSide}
                 />
               </mesh>
             </group>
           </group>
-          {/* Interior miniature workbench & red tool chest peeking through doorway */}
-          <RoundedBox args={[0.92, 0.56, 0.42]} radius={0.05} smoothness={2} position={[0.45, 0.35, 0.75]} castShadow>
-            <meshStandardMaterial color="#d8423f" roughness={0.5} metalness={0.2} />
-          </RoundedBox>
-          <RoundedBox args={[0.85, 0.5, 0.4]} radius={0.05} smoothness={2} position={[-0.55, 0.32, 0.72]} castShadow>
-            <meshStandardMaterial color="#a87a52" map={woodTex.map} roughness={0.8} />
-          </RoundedBox>
-          {/* Small stack of textured wooden cargo crates */}
-          <RoundedBox args={[0.56, 0.56, 0.56]} radius={0.06} smoothness={3} position={[-2.12, 0.28, 0.55]} castShadow receiveShadow>
+          {[-1.44, 1.44].map((rz) => (
+            <mesh key={`rib-${rz}`} position={[0, 2.08, rz]} scale={[1.18, 0.56, 1.0]}>
+              <torusGeometry args={[1.66, 0.045, 8, 28, Math.PI]} />
+              <meshStandardMaterial color="#384250" roughness={0.46} metalness={0.62} />
+            </mesh>
+          ))}
+          {[
+            [-0.75, 3.04, -0.35],
+            [0.65, 3.04, 0.25],
+          ].map(([vx, vy, vz], vi) => (
+            <group key={`vent-${vi}`} position={[vx, vy, vz]}>
+              <mesh castShadow>
+                <cylinderGeometry args={[0.14, 0.16, 0.22, 12]} />
+                <meshStandardMaterial color="#7b8794" roughness={0.46} metalness={0.58} />
+              </mesh>
+              <mesh position={[0, 0.14, 0]} castShadow>
+                <sphereGeometry args={[0.16, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+                <meshStandardMaterial color="#8c98a6" roughness={0.42} metalness={0.62} />
+              </mesh>
+            </group>
+          ))}
+
+          {/* Small stack of textured wooden cargo crates shifted clear of wider hangar */}
+          <RoundedBox args={[0.56, 0.56, 0.56]} radius={0.06} smoothness={3} position={[-2.26, 0.28, 0.58]} castShadow receiveShadow>
             <meshStandardMaterial
               color="#c49464"
               map={woodTex.map}
@@ -945,7 +1198,7 @@ export function AirfieldZone() {
               roughness={0.82}
             />
           </RoundedBox>
-          <RoundedBox args={[0.56, 0.56, 0.56]} radius={0.06} smoothness={3} position={[-2.12, 0.28, -0.08]} rotation={[0, 0.14, 0]} castShadow receiveShadow>
+          <RoundedBox args={[0.56, 0.56, 0.56]} radius={0.06} smoothness={3} position={[-2.26, 0.28, -0.06]} rotation={[0, 0.14, 0]} castShadow receiveShadow>
             <meshStandardMaterial
               color="#b88858"
               map={woodTex.map}
@@ -957,7 +1210,7 @@ export function AirfieldZone() {
               roughness={0.82}
             />
           </RoundedBox>
-          <RoundedBox args={[0.52, 0.52, 0.52]} radius={0.06} smoothness={3} position={[-2.08, 0.82, 0.24]} rotation={[0, -0.18, 0]} castShadow receiveShadow>
+          <RoundedBox args={[0.52, 0.52, 0.52]} radius={0.06} smoothness={3} position={[-2.22, 0.82, 0.26]} rotation={[0, -0.18, 0]} castShadow receiveShadow>
             <meshStandardMaterial
               color="#cfa06e"
               map={woodTex.map}
@@ -969,127 +1222,64 @@ export function AirfieldZone() {
               roughness={0.82}
             />
           </RoundedBox>
-          {/* Flight instructor standing beside hangar entrance */}
-          <NpcFlightInstructor position={[1.45, 0, 1.65]} rotation={[0, 0.35, 0]} />
+          {/* Flight instructor standing beside open hangar bay entrance */}
+          <NpcFlightInstructor position={[1.55, 0, 1.48]} rotation={[0, 0.35, 0]} />
         </group>
 
-        {/* Miniature control tower with stone plinth, clay shaft & brushed metal cap */}
-        <group position={[-0.8, 0, -2.9]}>
-          <ContactShadowDecal position={[0, 0.03, 0]} radius={1.45} opacity={0.36} />
-          <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.92, 1.0, 0.7, 18]} />
-            <meshStandardMaterial
-              color="#c9bfb4"
-              map={stoneTex.map}
-              normalMap={stoneTex.normalMap}
-              normalScale={NORMAL_085}
-              roughnessMap={stoneTex.roughnessMap}
-              aoMap={stoneTex.aoMap}
-              aoMapIntensity={0.55}
-              roughness={0.84}
-            />
-          </mesh>
-          <mesh position={[0, 1.75, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.68, 0.92, 3.5, 18]} />
-            <meshStandardMaterial
-              color="#e8b496"
-              map={plasterTex.map}
-              normalMap={plasterTex.normalMap}
-              normalScale={NORMAL_085}
-              roughnessMap={plasterTex.roughnessMap}
-              aoMap={plasterTex.aoMap}
-              aoMapIntensity={0.5}
-              roughness={0.82}
-            />
-          </mesh>
-          {/* Glowing glass observation deck */}
-          <mesh position={[0, 3.85, 0]} castShadow>
-            <cylinderGeometry args={[1.18, 0.78, 0.95, 18]} />
-            <meshStandardMaterial
-              color="#ffe8a8"
-              emissive="#ffba42"
-              emissiveIntensity={1.25}
-              roughness={0.28}
-            />
-          </mesh>
-          {/* Subtle vertical window mullions */}
-          {[0, 1, 2, 3, 4, 5].map((i) => {
-            const a = (i / 6) * Math.PI * 2;
-            return (
-              <mesh key={i} position={[Math.cos(a) * 0.98, 3.85, Math.sin(a) * 0.98]}>
-                <boxGeometry args={[0.06, 0.98, 0.06]} />
-                <meshStandardMaterial color="#585f6b" roughness={0.5} />
-              </mesh>
-            );
-          })}
-          {/* Brushed metal tower roof cap */}
-          <mesh position={[0, 4.42, 0]} castShadow>
-            <cylinderGeometry args={[1.28, 1.28, 0.24, 18]} />
-            <meshStandardMaterial
-              color="#c9cfd6"
-              map={metalTex.map}
-              normalMap={metalTex.normalMap}
-              normalScale={NORMAL_055}
-              roughnessMap={metalTex.roughnessMap}
-              aoMap={metalTex.aoMap}
-              aoMapIntensity={0.55}
-              roughness={0.46}
-              metalness={0.32}
-            />
-          </mesh>
-          {/* Spinning radar dish */}
-          <mesh ref={radarRef} position={[0.42, 4.85, 0.1]} rotation={[0.4, 0, 0]}>
-            <sphereGeometry args={[0.32, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.45]} />
-            <meshStandardMaterial color="#d8dde3" map={metalTex.map} roughness={0.42} metalness={0.35} side={THREE.DoubleSide} />
-          </mesh>
-          <mesh position={[-0.35, 5.0, -0.15]}>
-            <cylinderGeometry args={[0.03, 0.04, 1.0, 8]} />
-            <meshStandardMaterial color="#7d8490" />
-          </mesh>
-          <mesh position={[-0.35, 5.52, -0.15]}>
-            <sphereGeometry args={[0.09, 10, 10]} />
-            <meshStandardMaterial
-              ref={towerBeaconMatRef}
-              color="#f87171"
-              emissive="#ef4444"
-              emissiveIntensity={1.8}
-            />
-          </mesh>
-          <GlowHalo position={[0, 3.9, 0]} color="#ffd276" size={3.4} opacity={0.38} />
-          <sprite
-            ref={towerBeaconHaloRef}
-            position={[-0.35, 5.52, -0.15]}
-            scale={[1.2, 1.2, 1]}
-            raycast={() => null}
-          >
-            <spriteMaterial
-              map={glowTex}
-              color="#f87171"
-              transparent
-              opacity={0.45}
-              depthWrite={false}
-              blending={THREE.AdditiveBlending}
-            />
-          </sprite>
-          {!isMobile && (
-            <pointLight position={[0, 3.9, 0]} color="#ffd580" intensity={4.5} distance={12} decay={2} />
-          )}
+        {/* Real color-graded Tripo ATC control tower harmonized with upgraded hangar */}
+        <group position={[1.31, 0, -1.75]} rotation={[0, -0.32, 0]}>
+          <ContactShadowDecal position={[0, 0.03, 0]} radius={1.55} opacity={0.4} />
+          <group scale={0.94}>
+            <Suspense fallback={null}>
+              <AtcTowerModel />
+            </Suspense>
+            {/* Warm amber interior glow emanating from the panoramic observation cab */}
+            <GlowHalo position={[0, 4.35, 0.2]} color="#ffd276" size={3.6} opacity={0.36} />
+            {/* Blinking red aviation obstruction beacon perched on highest mast tip */}
+            <mesh position={[-0.674, 5.65, -0.434]}>
+              <sphereGeometry args={[0.09, 10, 10]} />
+              <meshStandardMaterial
+                ref={towerBeaconMatRef}
+                color="#f87171"
+                emissive="#ef4444"
+                emissiveIntensity={1.8}
+              />
+            </mesh>
+            <sprite
+              ref={towerBeaconHaloRef}
+              position={[-0.674, 5.65, -0.434]}
+              scale={[1.2, 1.2, 1]}
+              raycast={() => null}
+            >
+              <spriteMaterial
+                map={glowTex}
+                color="#f87171"
+                transparent
+                opacity={0.45}
+                depthWrite={false}
+                blending={THREE.AdditiveBlending}
+              />
+            </sprite>
+            {!isMobile && (
+              <pointLight position={[0, 4.35, 0.5]} color="#ffd580" intensity={4.8} distance={13} decay={2} />
+            )}
+          </group>
         </group>
 
         {/* Micro-props: perimeter fence, wooden bench & geometric yellow taxiway signal */}
-        <group position={[2.2, 0, -2.5]} rotation={[0, -0.32, 0]}>
-          {[-2.2, -1.1, 0, 1.1, 2.2].map((fx, idx) => (
+        <group position={[4.27, 0, -0.19]} rotation={[0, -0.32, 0]}>
+          {[-1.6, -0.8, 0, 0.8, 1.6].map((fx, idx) => (
             <mesh key={idx} position={[fx, 0.52, 0]}>
               <cylinderGeometry args={[0.04, 0.045, 1.05, 6]} />
               <meshStandardMaterial color="#8c96a4" metalness={0.45} roughness={0.45} />
             </mesh>
           ))}
           <mesh position={[0, 0.85, 0]}>
-            <boxGeometry args={[4.5, 0.04, 0.04]} />
+            <boxGeometry args={[3.3, 0.04, 0.04]} />
             <meshStandardMaterial color="#a6b0be" metalness={0.45} roughness={0.4} />
           </mesh>
           <mesh position={[0, 0.48, 0]}>
-            <boxGeometry args={[4.5, 0.04, 0.04]} />
+            <boxGeometry args={[3.3, 0.04, 0.04]} />
             <meshStandardMaterial color="#a6b0be" metalness={0.45} roughness={0.4} />
           </mesh>
           {/* Cute wooden bench */}
