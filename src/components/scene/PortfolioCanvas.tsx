@@ -69,8 +69,8 @@ export function PortfolioCanvas() {
           alpha: false,
           stencil: false,
           depth: true,
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.06,
+          toneMapping: THREE.AgXToneMapping,
+          toneMappingExposure: 1.04,
           powerPreference: 'high-performance',
         }}
         onCreated={({ gl }) => {

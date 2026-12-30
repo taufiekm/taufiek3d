@@ -2,7 +2,9 @@ import React, { Component, useMemo } from 'react';
 import * as THREE from 'three';
 import {
   Bloom,
+  BrightnessContrast,
   EffectComposer,
+  HueSaturation,
   N8AO,
   ToneMapping,
   Vignette,
@@ -41,7 +43,7 @@ export function PostProcessingRig() {
     <PostFXErrorBoundary>
       {isMobile ? (
         // Mobile-safe High FX: omit N8AO (tile-GPU stability)
-        // while keeping Bloom + Vignette + ACES Filmic ToneMapping
+        // while keeping Bloom + Vignette + AgX Filmic ToneMapping
         <EffectComposer
           multisampling={0}
           stencilBuffer={false}
@@ -51,34 +53,38 @@ export function PostProcessingRig() {
         >
           <Bloom
             mipmapBlur
-            luminanceThreshold={0.84}
-            intensity={0.42}
-            radius={0.62}
+            luminanceThreshold={0.88}
+            intensity={0.38}
+            radius={0.58}
           />
-          <Vignette eskil={false} offset={0.24} darkness={0.32} />
-          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+          <BrightnessContrast brightness={0.01} contrast={0.06} />
+          <Vignette eskil={false} offset={0.26} darkness={0.32} />
+          <ToneMapping mode={ToneMappingMode.AGX} />
         </EffectComposer>
       ) : (
         <EffectComposer multisampling={4} stencilBuffer={false}>
-          {/* Soft lavender-indigo Ambient Occlusion matching claymation shadow bounce */}
+          {/* Sculptural contact Ambient Occlusion anchoring rocks, hangar & rover */}
           <N8AO
             halfRes
-            aoRadius={2.4}
-            intensity={1.75}
-            distanceFalloff={0.85}
-            color="#2e1c47"
+            aoRadius={1.35}
+            intensity={2.1}
+            distanceFalloff={0.65}
+            color="#180c1a"
           />
-          {/* Genuine optical Bloom around golden trails, lamps, cyan holograms, and studio glow */}
+          {/* Controlled optical Bloom around golden trails, lamps, cyan holograms, and studio glow */}
           <Bloom
             mipmapBlur
-            luminanceThreshold={1.06}
-            intensity={0.46}
-            radius={0.68}
+            luminanceThreshold={1.08}
+            intensity={0.42}
+            radius={0.64}
           />
+          {/* Subtle filmic contrast & saturation polish (zero blur) */}
+          <BrightnessContrast brightness={0.01} contrast={0.075} />
+          <HueSaturation hue={0} saturation={0.06} />
           {/* Subtle miniature vignette framing */}
-          <Vignette eskil={false} offset={0.24} darkness={0.32} />
-          {/* True ACES Filmic tone mapping inside the EffectComposer pipeline */}
-          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+          <Vignette eskil={false} offset={0.26} darkness={0.34} />
+          {/* True AgX tone mapping inside the EffectComposer pipeline */}
+          <ToneMapping mode={ToneMappingMode.AGX} />
         </EffectComposer>
       )}
     </PostFXErrorBoundary>

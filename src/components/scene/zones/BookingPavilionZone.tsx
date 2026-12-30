@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { RoundedBox } from '@react-three/drei';
+import { RoundedBox, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
@@ -13,6 +13,74 @@ import { isMobileDevice } from '../../../utils/device';
 import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
+const DESERT_BUSHES_GLB_URL = `${import.meta.env.BASE_URL}models/desert-bushes.glb`;
+const BOOKA_NORMAL_045 = new THREE.Vector2(0.45, 0.45);
+const BOOKA_NORMAL_050 = new THREE.Vector2(0.5, 0.5);
+const BOOKA_NORMAL_060 = new THREE.Vector2(0.6, 0.6);
+
+function BookaBushCrown({
+  variant = 'bush_c',
+  position,
+  scale,
+  rotationY = 0,
+}: {
+  variant?: 'bush_c' | 'bush_d';
+  position: [number, number, number];
+  scale: number;
+  rotationY?: number;
+}) {
+  const gltf = useGLTF(DESERT_BUSHES_GLB_URL);
+  const mesh = useMemo<THREE.Mesh | null>(() => {
+    let target: THREE.Mesh | null = null;
+    let first: THREE.Mesh | null = null;
+    gltf.scene.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        if (!first) first = child as THREE.Mesh;
+        if (child.name === variant) target = child as THREE.Mesh;
+      }
+    });
+    return target ?? first;
+  }, [gltf.scene, variant]);
+
+  const mat = useMemo(() => {
+    const raw = mesh?.material;
+    const src = (Array.isArray(raw) ? raw[0] : raw) as THREE.MeshStandardMaterial | undefined;
+    return new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#cde6b8'),
+      map: src?.map ?? null,
+      normalMap: src?.normalMap ?? null,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: src?.roughnessMap ?? null,
+      roughness: 0.78,
+      metalness: 0.0,
+      alphaTest: 0.24,
+      transparent: false,
+      depthWrite: true,
+      side: THREE.DoubleSide,
+      envMapIntensity: 0.95,
+    });
+  }, [mesh]);
+
+  useEffect(() => {
+    return () => {
+      mat.dispose();
+    };
+  }, [mat]);
+
+  if (!mesh) return null;
+
+  return (
+    <mesh
+      geometry={mesh.geometry}
+      material={mat}
+      position={position}
+      rotation={[0, rotationY, 0]}
+      scale={scale}
+      receiveShadow
+    />
+  );
+}
+
 function PottedPlant({ pos, scale = 1 }: { pos: [number, number, number]; scale?: number }) {
   const plasterTex = useMemo(() => getPlasterTextures(), []);
   return (
@@ -20,12 +88,25 @@ function PottedPlant({ pos, scale = 1 }: { pos: [number, number, number]; scale?
       <ContactShadowDecal position={[0, 0.02, 0]} radius={0.42} opacity={0.32} />
       <mesh position={[0, 0.22, 0]} castShadow>
         <cylinderGeometry args={[0.26, 0.2, 0.44, 12]} />
-        <meshStandardMaterial color="#c97d63" map={plasterTex.map} bumpMap={plasterTex.bumpMap} bumpScale={0.09} roughness={0.82} />
+        <meshStandardMaterial
+          color="#c97d63"
+          map={plasterTex.map}
+          normalMap={plasterTex.normalMap}
+          normalScale={BOOKA_NORMAL_045}
+          roughnessMap={plasterTex.roughnessMap}
+          aoMap={plasterTex.aoMap}
+          aoMapIntensity={0.55}
+          roughness={0.82}
+        />
       </mesh>
-      <mesh position={[0, 0.56, 0]} castShadow>
-        <dodecahedronGeometry args={[0.28, 1]} />
-        <meshStandardMaterial color="#5ea18c" bumpMap={plasterTex.bumpMap} bumpScale={0.06} roughness={0.78} />
-      </mesh>
+      <Suspense fallback={null}>
+        <BookaBushCrown
+          variant="bush_c"
+          position={[0, 0.38, 0]}
+          scale={1.45}
+          rotationY={pos[0] * 1.7 + pos[2]}
+        />
+      </Suspense>
     </group>
   );
 }
@@ -67,9 +148,11 @@ function DomeUnit({
         <meshStandardMaterial
           color="#f2ece3"
           map={plasterTex.map}
-          bumpMap={plasterTex.bumpMap}
-          bumpScale={0.1}
+          normalMap={plasterTex.normalMap}
+          normalScale={BOOKA_NORMAL_045}
           roughnessMap={plasterTex.roughnessMap}
+          aoMap={plasterTex.aoMap}
+          aoMapIntensity={0.55}
           roughness={0.64}
         />
       </mesh>
@@ -101,7 +184,16 @@ function DomeUnit({
       <group position={[0, 0, radius * 0.94]}>
         <mesh position={[0, 0.95, 0.05]} castShadow>
           <cylinderGeometry args={[0.68, 0.68, 0.25, 16]} />
-          <meshStandardMaterial color="#dcd4c9" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.1} roughness={0.72} />
+          <meshStandardMaterial
+            color="#dcd4c9"
+            map={stoneTex.map}
+            normalMap={stoneTex.normalMap}
+            normalScale={BOOKA_NORMAL_050}
+            roughnessMap={stoneTex.roughnessMap}
+            aoMap={stoneTex.aoMap}
+            aoMapIntensity={0.55}
+            roughness={0.72}
+          />
         </mesh>
         <mesh position={[0, 0.85, 0.16]}>
           <boxGeometry args={[0.88, 1.32, 0.08]} />
@@ -117,7 +209,16 @@ function DomeUnit({
         )}
         {/* Step */}
         <RoundedBox args={[1.38, 0.24, 0.7]} radius={0.06} smoothness={3} position={[0, 0.12, 0.45]} receiveShadow castShadow>
-          <meshStandardMaterial color="#dad2c8" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.09} roughness={0.82} />
+          <meshStandardMaterial
+            color="#dad2c8"
+            map={stoneTex.map}
+            normalMap={stoneTex.normalMap}
+            normalScale={BOOKA_NORMAL_050}
+            roughnessMap={stoneTex.roughnessMap}
+            aoMap={stoneTex.aoMap}
+            aoMapIntensity={0.55}
+            roughness={0.82}
+          />
         </RoundedBox>
       </group>
 
@@ -219,6 +320,7 @@ function PoolMistShimmer() {
 }
 
 export function BookingPavilionZone() {
+  const isMobile = useMemo(() => isMobileDevice(), []);
   const [x, , z] = ZONE_BY_ID.booking.position;
   const y = getTerrainHeight(x, z);
   const plasterTex = useMemo(() => getPlasterTextures(), []);
@@ -315,17 +417,44 @@ export function BookingPavilionZone() {
 
         {/* Interconnecting curved cream corridors */}
         <RoundedBox args={[2.6, 1.8, 1.65]} radius={0.18} smoothness={3} position={[-1.6, 0.9, -1.0]} rotation={[0, 0.45, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#e8e1d7" map={plasterTex.map} bumpMap={plasterTex.bumpMap} bumpScale={0.11} roughness={0.68} />
+          <meshStandardMaterial
+            color="#e8e1d7"
+            map={plasterTex.map}
+            normalMap={plasterTex.normalMap}
+            normalScale={BOOKA_NORMAL_050}
+            roughnessMap={plasterTex.roughnessMap}
+            aoMap={plasterTex.aoMap}
+            aoMapIntensity={0.55}
+            roughness={0.68}
+          />
         </RoundedBox>
         <RoundedBox args={[1.65, 1.76, 2.6]} radius={0.18} smoothness={3} position={[2.0, 0.88, 0.4]} rotation={[0, -0.58, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#e8e1d7" map={plasterTex.map} bumpMap={plasterTex.bumpMap} bumpScale={0.11} roughness={0.68} />
+          <meshStandardMaterial
+            color="#e8e1d7"
+            map={plasterTex.map}
+            normalMap={plasterTex.normalMap}
+            normalScale={BOOKA_NORMAL_050}
+            roughnessMap={plasterTex.roughnessMap}
+            aoMap={plasterTex.aoMap}
+            aoMapIntensity={0.55}
+            roughness={0.68}
+          />
         </RoundedBox>
 
         {/* Serene circular glowing aqua water courtyard */}
         <group position={[-0.2, 0, 1.9]}>
           <mesh position={[0, 0.08, 0]} receiveShadow>
             <cylinderGeometry args={[1.45, 1.55, 0.16, 32]} />
-            <meshStandardMaterial color="#dfd6cb" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.12} roughness={0.82} />
+            <meshStandardMaterial
+              color="#dfd6cb"
+              map={stoneTex.map}
+              normalMap={stoneTex.normalMap}
+              normalScale={BOOKA_NORMAL_060}
+              roughnessMap={stoneTex.roughnessMap}
+              aoMap={stoneTex.aoMap}
+              aoMapIntensity={0.55}
+              roughness={0.82}
+            />
           </mesh>
           <mesh position={[0, 0.17, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <circleGeometry args={[1.15, 32]} />
@@ -367,12 +496,16 @@ export function BookingPavilionZone() {
             </RoundedBox>
             {bed.flowers.map((col, fi) => (
               <group key={fi} position={[-0.65 + fi * 0.65, 0.36, 0]}>
-                <mesh>
-                  <dodecahedronGeometry args={[0.18, 1]} />
-                  <meshStandardMaterial color="#5ea18c" roughness={0.8} />
-                </mesh>
-                <mesh position={[0, 0.18, 0]}>
-                  <sphereGeometry args={[0.11, 10, 8]} />
+                <Suspense fallback={null}>
+                  <BookaBushCrown
+                    variant="bush_d"
+                    position={[0, 0.02, 0]}
+                    scale={1.65}
+                    rotationY={bi * 2.1 + fi * 1.4}
+                  />
+                </Suspense>
+                <mesh position={[0, 0.28, 0]}>
+                  <sphereGeometry args={[0.095, 10, 8]} />
                   <meshStandardMaterial color={col} roughness={0.6} />
                 </mesh>
               </group>
@@ -398,7 +531,9 @@ export function BookingPavilionZone() {
         {/* Warm interior courtyard light & aqua pool glow */}
         <LightPool position={[-0.2, 0.19, 1.9]} color="#67e8f9" radius={2.4} opacity={0.34} />
         <GlowHalo position={[-0.2, 0.85, 1.9]} color="#67e8f9" size={2.6} opacity={0.34} />
-        <pointLight position={[0.4, 2.4, 0.8]} color="#ffd58c" intensity={4.8} distance={12} decay={2} />
+        {!isMobile && (
+          <pointLight position={[0.4, 2.4, 0.8]} color="#ffd58c" intensity={4.8} distance={12} decay={2} />
+        )}
       </ZoneInteractable>
     </group>
   );

@@ -118,8 +118,6 @@ function PhotogrammetryAsteroids() {
           position={spec.pos}
           rotation={spec.rot}
           scale={spec.scale}
-          castShadow
-          receiveShadow
         />
       ))}
     </group>
@@ -173,70 +171,84 @@ export function LightingAndSky() {
   return (
     <group>
       <color attach="background" args={['#090c1d']} />
-      <fogExp2 attach="fog" args={['#11132a', 0.0028]} />
+      <fogExp2 attach="fog" args={['#141226', 0.0036]} />
 
-      {/* Balanced claymation lighting rig: warm key + cool teal/lavender fill */}
-      <ambientLight intensity={0.3} color="#ffe8d6" />
-      <hemisphereLight args={['#c2dcff', '#8f6db8', 1.15]} />
+      {/* Dramatic golden-hour raking sun + Mars ground bounce + subtle cosmic rim */}
+      <ambientLight intensity={0.09} color="#ffdcc2" />
+      <hemisphereLight args={['#8fb8f0', '#6e3b2e', 0.48]} />
       <directionalLight
-        position={[32, 46, 30]}
-        intensity={2.25}
-        color="#fff0d4"
+        position={[44, 25, 24]}
+        intensity={3.35}
+        color="#ffe3ba"
         castShadow
-        shadow-mapSize={isMobile ? [1024, 1024] : [2048, 2048]}
+        shadow-mapSize={isMobile ? [1024, 1024] : [4096, 4096]}
         shadow-radius={4}
-        shadow-camera-left={-46}
-        shadow-camera-right={46}
-        shadow-camera-top={46}
-        shadow-camera-bottom={-46}
-        shadow-camera-near={6}
-        shadow-camera-far={135}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.04}
+        shadow-camera-left={-36}
+        shadow-camera-right={36}
+        shadow-camera-top={36}
+        shadow-camera-bottom={-36}
+        shadow-camera-near={8}
+        shadow-camera-far={125}
+        shadow-bias={-0.00025}
+        shadow-normalBias={0.028}
       />
-      <directionalLight position={[-26, 16, -20]} intensity={0.78} color="#67e8f9" />
-      <directionalLight position={[10, 12, -28]} intensity={0.54} color="#c4b5fd" />
+      <directionalLight position={[-30, 14, -26]} intensity={0.55} color="#5eead4" />
+      <directionalLight position={[14, 10, -32]} intensity={0.24} color="#a78bfa" />
 
-      {/* Procedural studio HDRI environment reflections (no external HDR downloads) */}
-      <Environment resolution={isMobile ? 128 : 256} frames={1} environmentIntensity={isMobile ? 0.72 : 0.88}>
+      {/* Physically coherent Mars-twilight HDRI environment reflections */}
+      <Environment resolution={isMobile ? 128 : 256} frames={1} environmentIntensity={isMobile ? 0.62 : 0.76}>
+        {/* Golden-hour solar disc */}
         <Lightformer
-          form="rect"
-          intensity={2.0}
-          color="#fff5e4"
-          position={[0, 28, 12]}
-          scale={[22, 12, 1]}
+          form="circle"
+          intensity={4.5}
+          color="#ffdcb0"
+          position={[36, 20, 20]}
+          scale={10}
           target={[0, 0, 0]}
         />
-        <Lightformer
-          form="ring"
-          intensity={2.2}
-          color="#fff0d4"
-          position={[18, 22, 16]}
-          scale={18}
-          target={[0, 0, 0]}
-        />
+        {/* Warm horizon sunset band */}
         <Lightformer
           form="rect"
           intensity={1.6}
-          color="#67e8f9"
-          position={[-22, 10, -14]}
-          scale={[24, 14, 1]}
+          color="#f59e6b"
+          position={[32, 5, 16]}
+          scale={[48, 10, 1]}
           target={[0, 0, 0]}
         />
+        {/* Cosmic zenith twilight sky */}
         <Lightformer
           form="rect"
-          intensity={1.1}
-          color="#a78bfa"
-          position={[0, -16, 0]}
-          scale={[40, 40, 1]}
+          intensity={1.15}
+          color="#4c7bd9"
+          position={[0, 30, 0]}
+          scale={[52, 52, 1]}
+          rotation={[Math.PI / 2, 0, 0]}
+        />
+        {/* Cyan nebula side rim */}
+        <Lightformer
+          form="rect"
+          intensity={1.35}
+          color="#38bdf8"
+          position={[-32, 12, -20]}
+          scale={[38, 16, 1]}
+          target={[0, 0, 0]}
+        />
+        {/* Warm red-terracotta Mars ground bounce */}
+        <Lightformer
+          form="rect"
+          intensity={1.25}
+          color="#9a4a34"
+          position={[0, -14, 0]}
+          scale={[65, 65, 1]}
           rotation={[-Math.PI / 2, 0, 0]}
         />
+        {/* Violet back nebula */}
         <Lightformer
           form="circle"
-          intensity={1.3}
-          color="#ffd8a8"
-          position={[16, 8, -24]}
-          scale={16}
+          intensity={0.95}
+          color="#a78bfa"
+          position={[12, 12, -32]}
+          scale={20}
           target={[0, 0, 0]}
         />
       </Environment>

@@ -216,9 +216,11 @@ function TechPod({ pos, warmAccent = '#d9b589' }: { pos: [number, number, number
         <meshStandardMaterial
           color="#e5dfd5"
           map={plasterTex.map}
-          bumpMap={plasterTex.bumpMap}
-          bumpScale={0.1}
+          normalMap={plasterTex.normalMap}
+          normalScale={new THREE.Vector2(0.5, 0.5)}
           roughnessMap={plasterTex.roughnessMap}
+          aoMap={plasterTex.aoMap}
+          aoMapIntensity={0.55}
           roughness={0.62}
           metalness={0.08}
         />
@@ -229,7 +231,17 @@ function TechPod({ pos, warmAccent = '#d9b589' }: { pos: [number, number, number
       </mesh>
       <mesh position={[0, 1.98, 0]} castShadow>
         <sphereGeometry args={[0.38, 16, 12]} />
-        <meshStandardMaterial color="#a6b2bd" map={metalTex.map} bumpMap={metalTex.bumpMap} bumpScale={0.06} roughness={0.42} metalness={0.38} />
+        <meshStandardMaterial
+          color="#a6b2bd"
+          map={metalTex.map}
+          normalMap={metalTex.normalMap}
+          normalScale={new THREE.Vector2(0.45, 0.45)}
+          roughnessMap={metalTex.roughnessMap}
+          aoMap={metalTex.aoMap}
+          aoMapIntensity={0.55}
+          roughness={0.42}
+          metalness={0.38}
+        />
       </mesh>
       {/* Warm glowing arched window */}
       <mesh position={[0, 0.85, 0.94]}>
@@ -246,6 +258,7 @@ function TechPod({ pos, warmAccent = '#d9b589' }: { pos: [number, number, number
 }
 
 export function TradingOutpostZone() {
+  const isMobile = useMemo(() => isMobileDevice(), []);
   const [x, , z] = ZONE_BY_ID.trading.position;
   const y = getTerrainHeight(x, z);
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
@@ -595,9 +608,11 @@ export function TradingOutpostZone() {
             <meshStandardMaterial
               color="#7d8996"
               map={metalTex.map}
-              bumpMap={metalTex.bumpMap}
-              bumpScale={0.09}
+              normalMap={metalTex.normalMap}
+              normalScale={new THREE.Vector2(0.6, 0.6)}
               roughnessMap={metalTex.roughnessMap}
+              aoMap={metalTex.aoMap}
+              aoMapIntensity={0.55}
               roughness={0.46}
               metalness={0.42}
             />
@@ -705,7 +720,9 @@ export function TradingOutpostZone() {
           </group>
           <GlowHalo position={[0, 1.75, 0]} color="#fbbf24" size={3.2} opacity={0.48} />
           <LightPool position={[0, 0.08, 0]} color="#fbbf24" radius={2.4} opacity={0.28} />
-          <pointLight position={[0, 1.6, 0]} color="#fbbf24" intensity={4.0} distance={9} decay={2} />
+          {!isMobile && (
+            <pointLight position={[0, 1.6, 0]} color="#fbbf24" intensity={4.0} distance={9} decay={2} />
+          )}
         </group>
 
         {/* Rounded tech kiosk pods + glowing floor uplights + mini cyan terminal */}

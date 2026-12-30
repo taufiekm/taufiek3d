@@ -9,10 +9,12 @@ import {
   getStoneBrickTextures,
   getWoodPlankTextures,
 } from '../../../utils/proceduralTextures';
+import { isMobileDevice } from '../../../utils/device';
 import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 export function DesignerStudioZone() {
+  const isMobile = useMemo(() => isMobileDevice(), []);
   const [x, , z] = ZONE_BY_ID.studio.position;
   const y = getTerrainHeight(x, z);
   const woodTex = useMemo(() => getWoodPlankTextures(), []);
@@ -152,7 +154,16 @@ export function DesignerStudioZone() {
           <ContactShadowDecal position={[0, 0.03, 0]} radius={1.15} opacity={0.36} />
           <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.55, 0.82, 1.1, 16]} />
-            <meshStandardMaterial color="#a69e94" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.14} roughness={0.72} />
+            <meshStandardMaterial
+              color="#a69e94"
+              map={stoneTex.map}
+              normalMap={stoneTex.normalMap}
+              normalScale={new THREE.Vector2(0.7, 0.7)}
+              roughnessMap={stoneTex.roughnessMap}
+              aoMap={stoneTex.aoMap}
+              aoMapIntensity={0.55}
+              roughness={0.72}
+            />
           </mesh>
           <mesh ref={orbRef} position={[0, 1.65, 0]}>
             <sphereGeometry args={[0.72, 28, 24]} />
@@ -170,7 +181,9 @@ export function DesignerStudioZone() {
             />
           </mesh>
           <GlowHalo position={[0, 1.65, 0]} color="#67e8f9" size={3.2} opacity={0.56} />
-          <pointLight position={[0, 1.85, 0]} color="#67e8f9" intensity={5.2} distance={11} decay={2} />
+          {!isMobile && (
+            <pointLight position={[0, 1.85, 0]} color="#67e8f9" intensity={5.2} distance={11} decay={2} />
+          )}
         </group>
 
         {/* Small brass tripod telescope */}

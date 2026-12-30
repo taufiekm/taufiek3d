@@ -10,6 +10,7 @@ import {
   getStoneBrickTextures,
   getWoodPlankTextures,
 } from '../../../utils/proceduralTextures';
+import { isMobileDevice } from '../../../utils/device';
 import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
@@ -33,7 +34,16 @@ function PlainObservatoryDome({
       {/* Circular base with soft plaster */}
       <mesh position={[0, 0.85, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[1.55, 1.68, 1.7, 28]} />
-        <meshStandardMaterial color="#e6e2dc" map={plasterTex.map} bumpMap={plasterTex.bumpMap} bumpScale={0.11} roughness={0.65} />
+        <meshStandardMaterial
+          color="#e6e2dc"
+          map={plasterTex.map}
+          normalMap={plasterTex.normalMap}
+          normalScale={new THREE.Vector2(0.55, 0.55)}
+          roughnessMap={plasterTex.roughnessMap}
+          aoMap={plasterTex.aoMap}
+          aoMapIntensity={0.55}
+          roughness={0.65}
+        />
       </mesh>
       {/* Subtle brushed gold trim band */}
       <mesh position={[0, 1.72, 0]} rotation={[Math.PI / 2, 0, 0]}>
@@ -67,8 +77,11 @@ function PlainObservatoryDome({
         <meshStandardMaterial
           color="#b48358"
           map={woodTex.map}
-          bumpMap={woodTex.bumpMap}
-          bumpScale={0.08}
+          normalMap={woodTex.normalMap}
+          normalScale={new THREE.Vector2(0.5, 0.5)}
+          roughnessMap={woodTex.roughnessMap}
+          aoMap={woodTex.aoMap}
+          aoMapIntensity={0.55}
           emissive="#f59e0b"
           emissiveIntensity={0.2}
           roughness={0.68}
@@ -128,6 +141,7 @@ function PlainObservatoryDome({
 export function ObservatoryZone() {
   const [x, , z] = ZONE_BY_ID.observatory.position;
   const y = getTerrainHeight(x, z);
+  const isMobile = useMemo(() => isMobileDevice(), []);
   const slateTex = useMemo(() => getSlateTextures(), []);
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
@@ -189,9 +203,11 @@ export function ObservatoryZone() {
           <meshStandardMaterial
             color="#455061"
             map={slateTex.map}
-            bumpMap={slateTex.bumpMap}
-            bumpScale={0.1}
+            normalMap={slateTex.normalMap}
+            normalScale={new THREE.Vector2(0.6, 0.6)}
             roughnessMap={slateTex.roughnessMap}
+            aoMap={slateTex.aoMap}
+            aoMapIntensity={0.55}
             roughness={0.72}
             metalness={0.2}
           />
@@ -237,10 +253,28 @@ export function ObservatoryZone() {
 
         {/* Small stone archway stairs approaching front edge */}
         <RoundedBox args={[1.9, 0.45, 2.2]} radius={0.08} smoothness={3} position={[-1.9, -0.45, 5.2]} rotation={[0.45, 0.2, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#b8b2ac" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.14} roughness={0.86} />
+          <meshStandardMaterial
+            color="#b8b2ac"
+            map={stoneTex.map}
+            normalMap={stoneTex.normalMap}
+            normalScale={new THREE.Vector2(0.7, 0.7)}
+            roughnessMap={stoneTex.roughnessMap}
+            aoMap={stoneTex.aoMap}
+            aoMapIntensity={0.55}
+            roughness={0.86}
+          />
         </RoundedBox>
         <RoundedBox args={[1.9, 0.45, 2.2]} radius={0.08} smoothness={3} position={[1.9, -0.45, 5.2]} rotation={[0.45, -0.2, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#b8b2ac" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.14} roughness={0.86} />
+          <meshStandardMaterial
+            color="#b8b2ac"
+            map={stoneTex.map}
+            normalMap={stoneTex.normalMap}
+            normalScale={new THREE.Vector2(0.7, 0.7)}
+            roughnessMap={stoneTex.roughnessMap}
+            aoMap={stoneTex.aoMap}
+            aoMapIntensity={0.55}
+            roughness={0.86}
+          />
         </RoundedBox>
 
         {/* Warm ambient lamps on plaza rim */}
@@ -263,7 +297,9 @@ export function ObservatoryZone() {
           </group>
         ))}
 
-        <pointLight position={[0, 3.0, 0]} color="#ffe599" intensity={4.0} distance={14} decay={2} />
+        {!isMobile && (
+          <pointLight position={[0, 3.0, 0]} color="#ffe599" intensity={4.0} distance={14} decay={2} />
+        )}
       </ZoneInteractable>
     </group>
   );

@@ -8,10 +8,12 @@ import {
   getSlateTextures,
   getStoneBrickTextures,
 } from '../../../utils/proceduralTextures';
+import { isMobileDevice } from '../../../utils/device';
 import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 function LampPost({ pos }: { pos: [number, number, number] }) {
+  const isMobile = useMemo(() => isMobileDevice(), []);
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
   return (
     <group position={pos}>
@@ -64,7 +66,9 @@ function LampPost({ pos }: { pos: [number, number, number] }) {
         />
       </mesh>
       <GlowHalo position={[0, 1.9, 0]} color="#ffd166" size={1.9} opacity={0.62} />
-      <pointLight position={[0, 1.85, 0]} color="#ffd57a" intensity={2.8} distance={9} decay={2} />
+      {!isMobile && (
+        <pointLight position={[0, 1.85, 0]} color="#ffd57a" intensity={2.8} distance={9} decay={2} />
+      )}
     </group>
   );
 }

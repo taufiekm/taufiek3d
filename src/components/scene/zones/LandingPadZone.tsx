@@ -4,12 +4,14 @@ import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
 import { getBrushedMetalTextures, getSlateTextures } from '../../../utils/proceduralTextures';
+import { isMobileDevice } from '../../../utils/device';
 import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 export function LandingPadZone() {
   const [x, , z] = ZONE_BY_ID.arrival.position;
   const y = getTerrainHeight(x, z);
+  const isMobile = useMemo(() => isMobileDevice(), []);
   const slateTex = useMemo(() => getSlateTextures(), []);
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
 
@@ -115,7 +117,9 @@ export function LandingPadZone() {
 
         {/* Soft warm pad light & glow pool */}
         <LightPool position={[0, 0.22, 0]} color="#ffcf66" radius={4.2} opacity={0.24} />
-        <pointLight position={[0, 2.2, 0]} color="#ffd580" intensity={3.2} distance={12} decay={2} />
+        {!isMobile && (
+          <pointLight position={[0, 2.2, 0]} color="#ffd580" intensity={3.2} distance={12} decay={2} />
+        )}
       </ZoneInteractable>
     </group>
   );

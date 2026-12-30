@@ -4,7 +4,6 @@ import { RoundedBox, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { getIslandRadiusAtAngle, getTerrainHeight, ISLAND_SCALE } from '../../utils/terrain';
 import {
-  getRammedEarthRockTextures,
   getRockyTrailTextures,
   getStoneBrickTextures,
 } from '../../utils/proceduralTextures';
@@ -12,11 +11,39 @@ import { ZONES } from '../../data/portfolioData';
 import { isMobileDevice } from '../../utils/device';
 import { ContactShadowDecal } from './GlowHalo';
 
+const ISLAND_NORMAL_055 = new THREE.Vector2(0.55, 0.55);
+const ISLAND_NORMAL_070 = new THREE.Vector2(0.7, 0.7);
+const ISLAND_NORMAL_120 = new THREE.Vector2(1.2, 1.2);
+const ISLAND_NORMAL_140 = new THREE.Vector2(1.4, 1.4);
+const ISLAND_NORMAL_145 = new THREE.Vector2(1.45, 1.45);
+const ISLAND_NORMAL_160 = new THREE.Vector2(1.6, 1.6);
+
 const BOULDER_GLB_URL = `${import.meta.env.BASE_URL}models/boulder-01.glb`;
 const STONES_GLB_URL = `${import.meta.env.BASE_URL}models/namaqualand-stones.glb`;
+const DESERT_BUSHES_GLB_URL = `${import.meta.env.BASE_URL}models/desert-bushes.glb`;
 
 useGLTF.preload(BOULDER_GLB_URL);
 useGLTF.preload(STONES_GLB_URL);
+useGLTF.preload(DESERT_BUSHES_GLB_URL);
+
+function cloneFoliageMat(raw: THREE.Material | THREE.Material[] | undefined): THREE.MeshStandardMaterial {
+  const src = Array.isArray(raw) ? raw[0] : raw;
+  const std = src as THREE.MeshStandardMaterial | undefined;
+  return new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#dcecc8'),
+    map: std?.map ?? null,
+    normalMap: std?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: std?.roughnessMap ?? null,
+    roughness: 0.82,
+    metalness: 0.0,
+    alphaTest: 0.26,
+    transparent: false,
+    depthWrite: true,
+    side: THREE.DoubleSide,
+    envMapIntensity: 0.92,
+  });
+}
 
 function clonePhotogrammetryMat(raw: THREE.Material | THREE.Material[] | undefined, normalStrength = 1.25): THREE.MeshStandardMaterial {
   const src = Array.isArray(raw) ? raw[0] : raw;
@@ -31,7 +58,7 @@ function clonePhotogrammetryMat(raw: THREE.Material | THREE.Material[] | undefin
     metalness: 0.02,
     side: THREE.DoubleSide,
     vertexColors: false,
-    envMapIntensity: 0.68,
+    envMapIntensity: 0.5,
   });
   return mat;
 }
@@ -413,13 +440,13 @@ function PhotogrammetryMesas() {
                 color="#edb594"
                 map={groundTex.map}
                 normalMap={groundTex.normalMap}
-                normalScale={new THREE.Vector2(0.55, 0.55)}
+                normalScale={ISLAND_NORMAL_055}
                 roughnessMap={groundTex.roughnessMap}
                 aoMap={groundTex.aoMap}
                 aoMapIntensity={0.45}
                 roughness={0.94}
                 metalness={0}
-                envMapIntensity={0.52}
+                envMapIntensity={0.42}
               />
             </mesh>
           )}
@@ -708,7 +735,174 @@ function PhotogrammetryTalusStones() {
               meshRefs.current[idx] = el;
             }}
             args={[m.geometry, sharedMat, items.length]}
-            castShadow
+            receiveShadow
+          />
+        );
+      })}
+    </group>
+  );
+}
+
+const HERO_DESERT_BUSH_COORDS: [number, number][] = [
+  [-5.2, 20.4], [5.4, 21.0], [-7.4, 13.8], [7.2, 13.5], [-13.5, 11.4],
+  [13.4, 11.2], [-18.2, 5.2], [17.2, 2.0], [-10.8, 1.4], [10.4, -0.8],
+  [-14.8, -5.2], [14.2, -7.8], [-6.8, -11.4], [8.8, -12.8], [-3.8, -17.5],
+  [12.2, -16.8], [-22.4, -6.5], [22.2, 4.2],
+];
+
+// Real Poly Haven photogrammetry Wild Rooibos desert shrubs (4 instanced variants)
+function PhotogrammetryDesertBushes() {
+  const gltf = useGLTF(DESERT_BUSHES_GLB_URL);
+  const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
+  const extraCount = useMemo(() => (isMobileDevice() ? 16 : 32), []);
+
+  const bushMeshes = useMemo(
+    () => extractNamedMeshes(gltf.scene, ['bush_a', 'bush_b', 'bush_c', 'bush_d']),
+    [gltf.scene]
+  );
+  const sharedMat = useMemo(
+    () => cloneFoliageMat(bushMeshes[0]?.material),
+    [bushMeshes]
+  );
+
+  useEffect(() => {
+    return () => {
+      sharedMat.dispose();
+    };
+  }, [sharedMat]);
+
+  const buckets = useMemo(() => {
+    const nShapes = Math.max(1, bushMeshes.length);
+    const out: {
+      x: number;
+      y: number;
+      z: number;
+      sx: number;
+      sy: number;
+      sz: number;
+      rx: number;
+      ry: number;
+      rz: number;
+      ci: number;
+    }[][] = Array.from({ length: nShapes }, () => []);
+
+    const pushBush = (x: number, z: number, scale: number, rotY: number, bucketIdx: number, ci: number) => {
+      const hx = getTerrainHeight(x + 0.6, z) - getTerrainHeight(x - 0.6, z);
+      const hz = getTerrainHeight(x, z + 0.6) - getTerrainHeight(x, z - 0.6);
+      const tiltZ = -Math.atan2(hx, 1.2) * 0.6;
+      const tiltX = Math.atan2(hz, 1.2) * 0.6;
+      out[bucketIdx % nShapes].push({
+        x,
+        y: getTerrainHeight(x, z) - 0.04,
+        z,
+        sx: scale,
+        sy: scale * (0.94 + (ci % 3) * 0.06),
+        sz: scale,
+        rx: tiltX,
+        ry: rotY,
+        rz: tiltZ,
+        ci,
+      });
+    };
+
+    // 1. Hero trail/rock-edge positions replacing the 18 old cone grass tufts
+    HERO_DESERT_BUSH_COORDS.forEach(([gx, gz], idx) => {
+      const x = gx * ISLAND_SCALE;
+      const z = gz * ISLAND_SCALE;
+      const scale = 1.95 + ((idx * 37) % 100) / 100 * 0.75;
+      pushBush(x, z, scale, idx * 1.13, idx, idx % 4);
+    });
+
+    // 2. Deterministic scatter tucked near mesas (~70%) and open desert flats (~30%)
+    let seed = 6217;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    const isClear = (x: number, z: number) => {
+      const ang = Math.atan2(z, x);
+      const maxR = getIslandRadiusAtAngle(ang) - 2.6 * ISLAND_SCALE;
+      if (Math.hypot(x, z) > maxR) return false;
+      for (const zone of ZONES) {
+        const cr = (ZONE_CLEAR_RADII[zone.id] ?? 6.5) + 0.4;
+        if (Math.hypot(x - zone.position[0], z - zone.position[2]) < cr) return false;
+      }
+      for (const [[ax, az], [bx, bz]] of TRAIL_EXCLUSION_SEGMENTS) {
+        if (pointToSegDist(x, z, ax, az, bx, bz) < 2.3) return false;
+      }
+      for (const c of MOON_CRATERS) {
+        if (Math.hypot(x - c.x, z - c.z) < c.r * 1.45) return false;
+      }
+      return true;
+    };
+
+    const mesaTarget = Math.floor(extraCount * 0.7);
+    let added = 0;
+    let attempts = 0;
+    while (added < extraCount && attempts < extraCount * 24) {
+      attempts++;
+      let x = 0;
+      let z = 0;
+      if (added < mesaTarget) {
+        const mesa = ROCK_CLUSTERS[Math.floor(rand() * ROCK_CLUSTERS.length)];
+        const a = rand() * Math.PI * 2;
+        const dist = (2.2 + rand() * 2.6) * mesa.scale;
+        x = mesa.pos[0] + Math.cos(a) * dist;
+        z = mesa.pos[2] + Math.sin(a) * dist;
+      } else {
+        const a = rand() * Math.PI * 2;
+        const r = Math.sqrt(rand()) * (getIslandRadiusAtAngle(a) - 3.6 * ISLAND_SCALE);
+        x = Math.cos(a) * r;
+        z = Math.sin(a) * r;
+      }
+      if (!isClear(x, z)) continue;
+      const scale = 1.85 + rand() * 0.95;
+      pushBush(x, z, scale, rand() * Math.PI * 2, added + 1, Math.floor(rand() * 4));
+      added++;
+    }
+    return out;
+  }, [extraCount, bushMeshes.length]);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+    const palette = [
+      new THREE.Color('#eef7de'),
+      new THREE.Color('#e4ecc6'),
+      new THREE.Color('#d2e4ba'),
+      new THREE.Color('#ece5c6'),
+    ];
+    buckets.forEach((items, bIdx) => {
+      const mesh = meshRefs.current[bIdx];
+      if (!mesh) return;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        dummy.position.set(it.x, it.y, it.z);
+        dummy.rotation.set(it.rx, it.ry, it.rz);
+        dummy.scale.set(it.sx, it.sy, it.sz);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        mesh.setColorAt(i, palette[it.ci]);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    });
+  }, [buckets]);
+
+  if (bushMeshes.length === 0) return null;
+
+  return (
+    <group>
+      {bushMeshes.map((m, idx) => {
+        const items = buckets[idx];
+        if (!items || items.length === 0) return null;
+        return (
+          <instancedMesh
+            key={m.name || idx}
+            ref={(el) => {
+              meshRefs.current[idx] = el;
+            }}
+            args={[m.geometry, sharedMat, items.length]}
             receiveShadow
           />
         );
@@ -719,9 +913,11 @@ function PhotogrammetryTalusStones() {
 
 const WIND_VEIL_VERT = /* glsl */ `
   varying vec3 vPos;
+  varying vec3 vNormal;
   void main() {
     vPos = position;
-    vec3 displaced = position + vec3(0.0, 0.055, 0.0);
+    vNormal = normalize(normal);
+    vec3 displaced = position + vec3(0.0, 0.045, 0.0);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
   }
 `;
@@ -729,6 +925,7 @@ const WIND_VEIL_VERT = /* glsl */ `
 const WIND_VEIL_FRAG = /* glsl */ `
   uniform float uTime;
   varying vec3 vPos;
+  varying vec3 vNormal;
 
   float hash21(vec2 p) {
     p = fract(p * vec2(127.1, 311.7));
@@ -739,7 +936,8 @@ const WIND_VEIL_FRAG = /* glsl */ `
   float vnoise(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
+    // Quintic C2-continuous smoothstep eliminates coarse grid kinks
+    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     return mix(
       mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
       mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
@@ -749,13 +947,17 @@ const WIND_VEIL_FRAG = /* glsl */ `
 
   float fbm(vec2 p) {
     float v = 0.0;
-    float a = 0.55;
-    for (int i = 0; i < 3; i++) {
+    float a = 0.52;
+    for (int i = 0; i < 4; i++) {
       v += a * vnoise(p);
-      p = p * 2.03 + vec2(17.1, 31.7);
-      a *= 0.45;
+      p = p * 1.98 + vec2(17.1, 31.7);
+      a *= 0.48;
     }
     return v;
+  }
+
+  float zoneMask(vec2 xz, vec2 center, float innerR, float outerR) {
+    return mix(0.14, 1.0, smoothstep(innerR, outerR, length(xz - center)));
   }
 
   void main() {
@@ -765,24 +967,33 @@ const WIND_VEIL_FRAG = /* glsl */ `
     float along = dot(vPos.xz, windDir);
     float across = dot(vPos.xz, windPerp);
 
-    // Subtle sinusoidal cross-wind meander so streams feel organic, never tiled stripes
-    float meander = sin(along * 0.085 - uTime * 0.24) * 1.15;
-    vec2 broadUV = vec2(along * 0.055 - uTime * 0.28, (across + meander) * 0.20);
-    float warp = fbm(broadUV * 0.7 + vec2(-uTime * 0.09, 2.3));
-    float broad = smoothstep(0.46, 0.84, fbm(broadUV + vec2(warp * 0.85, warp * 0.45)));
+    // Gentle multi-wave meander & double domain warp for silky atmospheric sand drift
+    float meander = sin(along * 0.055 - uTime * 0.18) * 1.6 + cos(along * 0.032 + uTime * 0.11) * 0.9;
+    vec2 broadUV = vec2(along * 0.036 - uTime * 0.21, (across + meander) * 0.105);
+    float warp1 = fbm(broadUV * 0.65 + vec2(-uTime * 0.07, 1.9));
+    float warp2 = fbm(broadUV * 0.9 + vec2(warp1 * 0.65, -uTime * 0.05));
+    float broad = pow(smoothstep(0.26, 0.92, fbm(broadUV + vec2(warp1 * 1.05 + warp2 * 0.35, warp1 * 0.55))), 1.55);
 
-    vec2 fineUV = vec2(along * 0.10 - uTime * 0.52, (across + meander * 0.65) * 0.36 + 7.4);
-    float fine = smoothstep(0.50, 0.88, fbm(fineUV + vec2(warp * 0.5, -warp * 0.3)));
+    vec2 fineUV = vec2(along * 0.068 - uTime * 0.36, (across + meander * 0.7) * 0.19 + 5.2);
+    float fine = pow(smoothstep(0.32, 0.94, fbm(fineUV + vec2(warp1 * 0.6, -warp1 * 0.4))), 1.75);
 
-    // Fade smoothly at steep island cliff rim and soften over Landing Pad & Compass Plaza
-    float edgeMask = smoothstep(-0.8, 0.25, vPos.y);
-    float padMask = smoothstep(3.8, 6.2, length(vPos.xz - vec2(0.0, 25.9)));
-    float plazaMask = smoothstep(3.2, 5.4, length(vPos.xz - vec2(0.0, 9.18)));
-    float mask = edgeMask * mix(0.25, 1.0, padMask) * mix(0.32, 1.0, plazaMask);
+    // Softly fade near island cliff rim and around every architecture zone so dust hugs open desert
+    float edgeMask = smoothstep(-0.25, 0.55, vPos.y) * smoothstep(37.5, 29.5, length(vPos.xz));
+    float mask = edgeMask
+      * zoneMask(vPos.xz, vec2(0.0, 25.9), 4.0, 7.6)      // Landing Pad
+      * zoneMask(vPos.xz, vec2(0.0, 9.18), 3.8, 7.2)      // Compass Plaza
+      * zoneMask(vPos.xz, vec2(-23.38, 7.7), 5.2, 9.2)    // Orbi Trade
+      * zoneMask(vPos.xz, vec2(22.94, 4.74), 5.2, 9.4)    // Booka Pavilion
+      * zoneMask(vPos.xz, vec2(-19.54, -15.98), 5.8, 9.8) // 14daypilot Airfield
+      * zoneMask(vPos.xz, vec2(0.74, -11.54), 5.0, 8.6)   // Observatory
+      * zoneMask(vPos.xz, vec2(7.1, -27.38), 4.2, 7.8);   // Designer Studio
 
-    vec3 col = mix(vec3(0.95, 0.76, 0.60), vec3(1.0, 0.91, 0.81), fine);
-    float alpha = clamp((broad * 0.22 + fine * 0.14) * mask, 0.0, 0.30);
-    if (alpha < 0.004) discard;
+    // Physically grounded linear Mars-dust tint lit by the golden-hour sun
+    float sunLit = clamp(dot(normalize(vNormal), normalize(vec3(44.0, 25.0, 24.0))) * 0.5 + 0.5, 0.0, 1.0);
+    vec3 col = mix(vec3(0.36, 0.19, 0.12), vec3(0.66, 0.42, 0.26), sunLit * 0.8 + fine * 0.2);
+
+    float alpha = clamp((broad * 0.095 + fine * 0.05) * mask, 0.0, 0.135);
+    if (alpha < 0.002) discard;
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -860,7 +1071,6 @@ function getMoonCraterGeo(): THREE.BufferGeometry {
 
 export function FloatingIsland() {
   const groundTex = useMemo(() => getRockyTrailTextures(), []);
-  const rockTex = useMemo(() => getRammedEarthRockTextures(), []);
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
   const craterGeo = useMemo(() => getMoonCraterGeo(), []);
   const trailCoreMats = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
@@ -893,7 +1103,7 @@ export function FloatingIsland() {
     const t = state.clock.elapsedTime;
     windVeilMat.uniforms.uTime.value = t;
     trailCoreMats.current.forEach((m, i) => {
-      if (m) m.emissiveIntensity = 1.45 + Math.sin(t * 2.2 + i * 0.9) * 0.35;
+      if (m) m.emissiveIntensity = 1.24 + Math.sin(t * 2.2 + i * 0.9) * 0.24;
     });
     trailGlowMats.current.forEach((m, i) => {
       if (m) m.opacity = 0.24 + Math.sin(t * 2.2 + i * 0.9) * 0.08;
@@ -1145,13 +1355,13 @@ export function FloatingIsland() {
           color="#ffdcc4"
           map={groundTex.map}
           normalMap={groundTex.normalMap}
-          normalScale={new THREE.Vector2(1.45, 1.45)}
+          normalScale={ISLAND_NORMAL_160}
           roughnessMap={groundTex.roughnessMap}
           aoMap={groundTex.aoMap}
           aoMapIntensity={0.82}
           roughness={0.92}
           metalness={0.02}
-          envMapIntensity={0.52}
+          envMapIntensity={0.42}
         />
       </mesh>
 
@@ -1179,26 +1389,26 @@ export function FloatingIsland() {
               color="#ffdcc4"
               map={groundTex.map}
               normalMap={groundTex.normalMap}
-              normalScale={new THREE.Vector2(1.2, 1.2)}
+              normalScale={ISLAND_NORMAL_120}
               roughnessMap={groundTex.roughnessMap}
               aoMap={groundTex.aoMap}
               aoMapIntensity={0.78}
               roughness={0.92}
-              envMapIntensity={0.52}
+              envMapIntensity={0.42}
             />
           </mesh>
         );
       })}
 
-      {/* Tapered floating rocky underside with stratified rock normal relief */}
+      {/* Tapered floating rocky underside reusing ground PBR maps */}
       <mesh geometry={bottomGeometry} receiveShadow>
         <meshStandardMaterial
           vertexColors
-          map={rockTex.map}
-          normalMap={rockTex.normalMap}
-          normalScale={new THREE.Vector2(1.4, 1.4)}
-          roughnessMap={rockTex.roughnessMap}
-          aoMap={rockTex.aoMap}
+          map={groundTex.map}
+          normalMap={groundTex.normalMap}
+          normalScale={ISLAND_NORMAL_140}
+          roughnessMap={groundTex.roughnessMap}
+          aoMap={groundTex.aoMap}
           aoMapIntensity={0.8}
           roughness={0.94}
           metalness={0.02}
@@ -1233,7 +1443,7 @@ export function FloatingIsland() {
               }}
               color="#fff4c8"
               emissive="#ffd675"
-              emissiveIntensity={1.55}
+              emissiveIntensity={1.28}
               roughness={0.32}
               side={THREE.DoubleSide}
             />
@@ -1243,7 +1453,7 @@ export function FloatingIsland() {
               color="#d4c4b8"
               map={stoneTex.map}
               normalMap={stoneTex.normalMap}
-              normalScale={new THREE.Vector2(0.7, 0.7)}
+              normalScale={ISLAND_NORMAL_070}
               roughnessMap={stoneTex.roughnessMap}
               roughness={0.84}
               metalness={0.06}
@@ -1268,46 +1478,19 @@ export function FloatingIsland() {
             color="#e6ddd2"
             map={stoneTex.map}
             normalMap={stoneTex.normalMap}
-            normalScale={new THREE.Vector2(0.55, 0.55)}
+            normalScale={ISLAND_NORMAL_055}
             roughnessMap={stoneTex.roughnessMap}
             roughness={0.82}
           />
         </RoundedBox>
       ))}
 
-      {/* Real Poly Haven photogrammetry boulders, outcrops & 5-shape Namaqualand desert stones */}
+      {/* Real Poly Haven photogrammetry boulders, outcrops, Namaqualand stones & Wild Rooibos bushes */}
       <Suspense fallback={null}>
         <PhotogrammetryBouldersAndOutcrops />
         <PhotogrammetryTalusStones />
+        <PhotogrammetryDesertBushes />
       </Suspense>
-
-      {/* Stylized miniature desert grass tufts along trails and rock edges */}
-      {[
-        [-5.2, 20.4], [5.4, 21.0], [-7.4, 13.8], [7.2, 13.5], [-13.5, 11.4],
-        [13.4, 11.2], [-18.2, 5.2], [17.2, 2.0], [-10.8, 1.4], [10.4, -0.8],
-        [-14.8, -5.2], [14.2, -7.8], [-6.8, -11.4], [8.8, -12.8], [-3.8, -17.5],
-        [12.2, -16.8], [-22.4, -6.5], [22.2, 4.2],
-      ].map(([gx, gz], idx) => {
-        const x = gx * ISLAND_SCALE;
-        const z = gz * ISLAND_SCALE;
-        const gy = getTerrainHeight(x, z);
-        const bladeColor = idx % 3 === 0 ? '#78a882' : idx % 3 === 1 ? '#9ba86e' : '#c8876d';
-        return (
-          <group key={`tuft-${idx}`} position={[x, gy, z]} rotation={[0, idx * 0.9, 0]}>
-            {[0, 1, 2].map((b) => (
-              <mesh
-                key={b}
-                position={[Math.cos(b * 2.1) * 0.14, 0.24, Math.sin(b * 2.1) * 0.14]}
-                rotation={[0.28 * Math.sin(b * 2.1), b * 2.1, 0.28 * Math.cos(b * 2.1)]}
-                castShadow
-              >
-                <coneGeometry args={[0.075, 0.56 + (b === 0 ? 0.14 : 0), 5]} />
-                <meshStandardMaterial color={bladeColor} roughness={0.85} />
-              </mesh>
-            ))}
-          </group>
-        );
-      })}
     </group>
   );
 }

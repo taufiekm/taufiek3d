@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getGlowSpriteTexture, getRockTextures } from '../../utils/proceduralTextures';
+import { getGlowSpriteTexture, getRockyTrailTextures } from '../../utils/proceduralTextures';
 import { isMobileDevice } from '../../utils/device';
 
 // 360-degree GLSL Nebula + Milky Way stardust skydome
@@ -299,7 +299,7 @@ const SHOOTING_STARS: ShootingStarSpec[] = [
 export function CosmicSpace() {
   const isMobile = useMemo(() => isMobileDevice(), []);
   const glowTex = useMemo(() => getGlowSpriteTexture(), []);
-  const rockTex = useMemo(() => getRockTextures(), []);
+  const rockTex = useMemo(() => getRockyTrailTextures(), []);
 
   const nebulaMat = useMemo(
     () =>

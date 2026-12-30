@@ -18,6 +18,12 @@ import {
 } from '../../../utils/proceduralTextures';
 import { ContactShadowDecal, GlowHalo } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
+import { isMobileDevice } from '../../../utils/device';
+
+const NORMAL_055 = new THREE.Vector2(0.55, 0.55);
+const NORMAL_085 = new THREE.Vector2(0.85, 0.85);
+const NORMAL_115 = new THREE.Vector2(1.15, 1.15);
+const NORMAL_125 = new THREE.Vector2(1.25, 1.25);
 
 function StylizedAirplane({ pos }: { pos: [number, number, number] }) {
   const airframeRef = useRef<THREE.Group | null>(null);
@@ -635,6 +641,7 @@ function NpcStudentOnBench({ position }: { position: [number, number, number] })
 }
 
 export function AirfieldZone() {
+  const isMobile = useMemo(() => isMobileDevice(), []);
   const [x, , z] = ZONE_BY_ID.pilot.position;
   const y = getTerrainHeight(x, z);
   const asphaltTex = useMemo(() => getAsphaltTextures(), []);
@@ -714,7 +721,7 @@ export function AirfieldZone() {
               color="#dce0e6"
               map={asphaltTex.map}
               normalMap={asphaltTex.normalMap}
-              normalScale={new THREE.Vector2(1.25, 1.25)}
+              normalScale={NORMAL_125}
               roughnessMap={asphaltTex.roughnessMap}
               aoMap={asphaltTex.aoMap}
               aoMapIntensity={0.75}
@@ -727,7 +734,7 @@ export function AirfieldZone() {
               color="#dce0e6"
               map={asphaltTex.map}
               normalMap={asphaltTex.normalMap}
-              normalScale={new THREE.Vector2(1.25, 1.25)}
+              normalScale={NORMAL_125}
               roughnessMap={asphaltTex.roughnessMap}
               aoMap={asphaltTex.aoMap}
               aoMapIntensity={0.75}
@@ -824,7 +831,7 @@ export function AirfieldZone() {
 
           {/* Striped woven windsock */}
           <group position={[3.3, 0.08, -1.8]}>
-            <mesh position={[0, 1.0, 0]} castShadow>
+            <mesh position={[0, 1.0, 0]}>
               <cylinderGeometry args={[0.04, 0.05, 2.0, 8]} />
               <meshStandardMaterial color="#8c919b" map={metalTex.map} metalness={0.45} roughness={0.45} />
             </mesh>
@@ -846,7 +853,7 @@ export function AirfieldZone() {
               color="#ffe6d6"
               map={rockWallTex.map}
               normalMap={rockWallTex.normalMap}
-              normalScale={new THREE.Vector2(1.25, 1.25)}
+              normalScale={NORMAL_125}
               roughnessMap={rockWallTex.roughnessMap}
               aoMap={rockWallTex.aoMap}
               aoMapIntensity={0.68}
@@ -862,7 +869,7 @@ export function AirfieldZone() {
           <group>
             {/* Mounting brackets connecting sign cleanly to hangar front wall */}
             {[-0.95, 0.95].map((bx, idx) => (
-              <mesh key={`bracket-${idx}`} position={[bx, 2.08, 1.34]} castShadow>
+              <mesh key={`bracket-${idx}`} position={[bx, 2.08, 1.34]}>
                 <boxGeometry args={[0.12, 0.22, 0.22]} />
                 <meshStandardMaterial color="#3c4654" roughness={0.5} metalness={0.5} />
               </mesh>
@@ -904,7 +911,7 @@ export function AirfieldZone() {
                   color="#88b2d4"
                   map={roofTex.map}
                   normalMap={roofTex.normalMap}
-                  normalScale={new THREE.Vector2(1.15, 1.15)}
+                  normalScale={NORMAL_115}
                   roughnessMap={roofTex.roughnessMap}
                   aoMap={roofTex.aoMap}
                   aoMapIntensity={0.55}
@@ -925,13 +932,40 @@ export function AirfieldZone() {
           </RoundedBox>
           {/* Small stack of textured wooden cargo crates */}
           <RoundedBox args={[0.56, 0.56, 0.56]} radius={0.06} smoothness={3} position={[-2.12, 0.28, 0.55]} castShadow receiveShadow>
-            <meshStandardMaterial color="#c49464" map={woodTex.map} bumpMap={woodTex.bumpMap} bumpScale={0.12} roughness={0.82} />
+            <meshStandardMaterial
+              color="#c49464"
+              map={woodTex.map}
+              normalMap={woodTex.normalMap}
+              normalScale={NORMAL_085}
+              roughnessMap={woodTex.roughnessMap}
+              aoMap={woodTex.aoMap}
+              aoMapIntensity={0.55}
+              roughness={0.82}
+            />
           </RoundedBox>
           <RoundedBox args={[0.56, 0.56, 0.56]} radius={0.06} smoothness={3} position={[-2.12, 0.28, -0.08]} rotation={[0, 0.14, 0]} castShadow receiveShadow>
-            <meshStandardMaterial color="#b88858" map={woodTex.map} bumpMap={woodTex.bumpMap} bumpScale={0.12} roughness={0.82} />
+            <meshStandardMaterial
+              color="#b88858"
+              map={woodTex.map}
+              normalMap={woodTex.normalMap}
+              normalScale={NORMAL_085}
+              roughnessMap={woodTex.roughnessMap}
+              aoMap={woodTex.aoMap}
+              aoMapIntensity={0.55}
+              roughness={0.82}
+            />
           </RoundedBox>
           <RoundedBox args={[0.52, 0.52, 0.52]} radius={0.06} smoothness={3} position={[-2.08, 0.82, 0.24]} rotation={[0, -0.18, 0]} castShadow receiveShadow>
-            <meshStandardMaterial color="#cfa06e" map={woodTex.map} bumpMap={woodTex.bumpMap} bumpScale={0.12} roughness={0.82} />
+            <meshStandardMaterial
+              color="#cfa06e"
+              map={woodTex.map}
+              normalMap={woodTex.normalMap}
+              normalScale={NORMAL_085}
+              roughnessMap={woodTex.roughnessMap}
+              aoMap={woodTex.aoMap}
+              aoMapIntensity={0.55}
+              roughness={0.82}
+            />
           </RoundedBox>
           {/* Flight instructor standing beside hangar entrance */}
           <NpcFlightInstructor position={[1.45, 0, 1.65]} rotation={[0, 0.35, 0]} />
@@ -942,7 +976,16 @@ export function AirfieldZone() {
           <ContactShadowDecal position={[0, 0.03, 0]} radius={1.45} opacity={0.36} />
           <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.92, 1.0, 0.7, 18]} />
-            <meshStandardMaterial color="#c9bfb4" map={stoneTex.map} bumpMap={stoneTex.bumpMap} bumpScale={0.14} roughness={0.84} />
+            <meshStandardMaterial
+              color="#c9bfb4"
+              map={stoneTex.map}
+              normalMap={stoneTex.normalMap}
+              normalScale={NORMAL_085}
+              roughnessMap={stoneTex.roughnessMap}
+              aoMap={stoneTex.aoMap}
+              aoMapIntensity={0.55}
+              roughness={0.84}
+            />
           </mesh>
           <mesh position={[0, 1.75, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.68, 0.92, 3.5, 18]} />
@@ -950,7 +993,7 @@ export function AirfieldZone() {
               color="#e8b496"
               map={plasterTex.map}
               normalMap={plasterTex.normalMap}
-              normalScale={new THREE.Vector2(0.85, 0.85)}
+              normalScale={NORMAL_085}
               roughnessMap={plasterTex.roughnessMap}
               aoMap={plasterTex.aoMap}
               aoMapIntensity={0.5}
@@ -983,9 +1026,11 @@ export function AirfieldZone() {
             <meshStandardMaterial
               color="#c9cfd6"
               map={metalTex.map}
-              bumpMap={metalTex.bumpMap}
-              bumpScale={0.08}
+              normalMap={metalTex.normalMap}
+              normalScale={NORMAL_055}
               roughnessMap={metalTex.roughnessMap}
+              aoMap={metalTex.aoMap}
+              aoMapIntensity={0.55}
               roughness={0.46}
               metalness={0.32}
             />
@@ -1024,13 +1069,15 @@ export function AirfieldZone() {
               blending={THREE.AdditiveBlending}
             />
           </sprite>
-          <pointLight position={[0, 3.9, 0]} color="#ffd580" intensity={4.5} distance={12} decay={2} />
+          {!isMobile && (
+            <pointLight position={[0, 3.9, 0]} color="#ffd580" intensity={4.5} distance={12} decay={2} />
+          )}
         </group>
 
         {/* Micro-props: perimeter fence, wooden bench & geometric yellow taxiway signal */}
         <group position={[2.2, 0, -2.5]} rotation={[0, -0.32, 0]}>
           {[-2.2, -1.1, 0, 1.1, 2.2].map((fx, idx) => (
-            <mesh key={idx} position={[fx, 0.52, 0]} castShadow>
+            <mesh key={idx} position={[fx, 0.52, 0]}>
               <cylinderGeometry args={[0.04, 0.045, 1.05, 6]} />
               <meshStandardMaterial color="#8c96a4" metalness={0.45} roughness={0.45} />
             </mesh>
