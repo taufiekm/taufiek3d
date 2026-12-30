@@ -8,12 +8,13 @@ import {
   getSlateTextures,
   getStoneBrickTextures,
 } from '../../../utils/proceduralTextures';
-import { isMobileDevice } from '../../../utils/device';
 import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
+const COMPASS_NORMAL_055 = new THREE.Vector2(0.55, 0.55);
+const COMPASS_NORMAL_065 = new THREE.Vector2(0.65, 0.65);
+
 function LampPost({ pos }: { pos: [number, number, number] }) {
-  const isMobile = useMemo(() => isMobileDevice(), []);
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
   return (
     <group position={pos}>
@@ -24,7 +25,7 @@ function LampPost({ pos }: { pos: [number, number, number] }) {
           color="#7a8290"
           map={metalTex.map}
           normalMap={metalTex.normalMap}
-          normalScale={new THREE.Vector2(0.55, 0.55)}
+          normalScale={COMPASS_NORMAL_055}
           roughnessMap={metalTex.roughnessMap}
           roughness={0.3}
           metalness={0.76}
@@ -37,7 +38,7 @@ function LampPost({ pos }: { pos: [number, number, number] }) {
           color="#6c7382"
           map={metalTex.map}
           normalMap={metalTex.normalMap}
-          normalScale={new THREE.Vector2(0.55, 0.55)}
+          normalScale={COMPASS_NORMAL_055}
           roughnessMap={metalTex.roughnessMap}
           roughness={0.3}
           metalness={0.76}
@@ -58,7 +59,7 @@ function LampPost({ pos }: { pos: [number, number, number] }) {
           color="#5c6370"
           map={metalTex.map}
           normalMap={metalTex.normalMap}
-          normalScale={new THREE.Vector2(0.55, 0.55)}
+          normalScale={COMPASS_NORMAL_055}
           roughnessMap={metalTex.roughnessMap}
           roughness={0.3}
           metalness={0.76}
@@ -66,9 +67,6 @@ function LampPost({ pos }: { pos: [number, number, number] }) {
         />
       </mesh>
       <GlowHalo position={[0, 1.9, 0]} color="#ffd166" size={1.9} opacity={0.62} />
-      {!isMobile && (
-        <pointLight position={[0, 1.85, 0]} color="#ffd57a" intensity={2.8} distance={9} decay={2} />
-      )}
     </group>
   );
 }
@@ -93,7 +91,7 @@ export function CompassPlazaZone() {
         {/* Outer stone border */}
         <mesh position={[0, 0.07, 0]} receiveShadow>
           <cylinderGeometry args={[4.1, 4.25, 0.14, 48]} />
-          <meshStandardMaterial color="#d8cec4" map={stoneTex.map} normalMap={stoneTex.normalMap} normalScale={new THREE.Vector2(0.65, 0.65)} roughness={0.82} />
+          <meshStandardMaterial color="#d8cec4" map={stoneTex.map} normalMap={stoneTex.normalMap} normalScale={COMPASS_NORMAL_065} roughness={0.82} />
         </mesh>
 
         {/* Dark slate circular compass inlay */}
@@ -103,7 +101,7 @@ export function CompassPlazaZone() {
             color="#4a505c"
             map={slateTex.map}
             normalMap={slateTex.normalMap}
-            normalScale={new THREE.Vector2(0.55, 0.55)}
+            normalScale={COMPASS_NORMAL_055}
             roughnessMap={slateTex.roughnessMap}
             roughness={0.58}
             metalness={0.28}

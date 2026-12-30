@@ -14,6 +14,13 @@ import { isMobileDevice } from '../../../utils/device';
 import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
+const TRADE_NORMAL_045 = new THREE.Vector2(0.45, 0.45);
+const TRADE_NORMAL_050 = new THREE.Vector2(0.5, 0.5);
+const TRADE_NORMAL_055 = new THREE.Vector2(0.55, 0.55);
+const TRADE_NORMAL_060 = new THREE.Vector2(0.6, 0.6);
+const TRADE_NORMAL_065 = new THREE.Vector2(0.65, 0.65);
+const TRADE_NORMAL_075 = new THREE.Vector2(0.75, 0.75);
+
 // 9 OHLCV 3D sample candlesticks: bullish -> pullback -> breakout pattern
 const HOLO_CANDLES = [
   { x: -1.4, low: 0.34, high: 0.92, open: 0.44, close: 0.8, vol: 0.2 },
@@ -62,7 +69,7 @@ function AntennaTower({ pos, height = 5.4 }: { pos: [number, number, number]; he
           color="#b4bcc4"
           map={metalTex.map}
           normalMap={metalTex.normalMap}
-          normalScale={new THREE.Vector2(0.65, 0.65)}
+          normalScale={TRADE_NORMAL_065}
           roughnessMap={metalTex.roughnessMap}
           roughness={0.3}
           metalness={0.76}
@@ -75,7 +82,7 @@ function AntennaTower({ pos, height = 5.4 }: { pos: [number, number, number]; he
           color="#7b8794"
           map={metalTex.map}
           normalMap={metalTex.normalMap}
-          normalScale={new THREE.Vector2(0.55, 0.55)}
+          normalScale={TRADE_NORMAL_055}
           roughnessMap={metalTex.roughnessMap}
           roughness={0.3}
           metalness={0.76}
@@ -89,7 +96,7 @@ function AntennaTower({ pos, height = 5.4 }: { pos: [number, number, number]; he
           color="#87929e"
           map={metalTex.map}
           normalMap={metalTex.normalMap}
-          normalScale={new THREE.Vector2(0.5, 0.5)}
+          normalScale={TRADE_NORMAL_050}
           roughness={0.3}
           metalness={0.76}
           envMapIntensity={1.25}
@@ -217,7 +224,7 @@ function TechPod({ pos, warmAccent = '#d9b589' }: { pos: [number, number, number
           color="#e5dfd5"
           map={plasterTex.map}
           normalMap={plasterTex.normalMap}
-          normalScale={new THREE.Vector2(0.5, 0.5)}
+          normalScale={TRADE_NORMAL_050}
           roughnessMap={plasterTex.roughnessMap}
           aoMap={plasterTex.aoMap}
           aoMapIntensity={0.55}
@@ -235,7 +242,7 @@ function TechPod({ pos, warmAccent = '#d9b589' }: { pos: [number, number, number
           color="#a6b2bd"
           map={metalTex.map}
           normalMap={metalTex.normalMap}
-          normalScale={new THREE.Vector2(0.45, 0.45)}
+          normalScale={TRADE_NORMAL_045}
           roughnessMap={metalTex.roughnessMap}
           aoMap={metalTex.aoMap}
           aoMapIntensity={0.55}
@@ -258,7 +265,6 @@ function TechPod({ pos, warmAccent = '#d9b589' }: { pos: [number, number, number
 }
 
 export function TradingOutpostZone() {
-  const isMobile = useMemo(() => isMobileDevice(), []);
   const [x, , z] = ZONE_BY_ID.trading.position;
   const y = getTerrainHeight(x, z);
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
@@ -347,7 +353,7 @@ export function TradingOutpostZone() {
               color="#7d8a96"
               map={metalTex.map}
               normalMap={metalTex.normalMap}
-              normalScale={new THREE.Vector2(0.75, 0.75)}
+              normalScale={TRADE_NORMAL_075}
               roughnessMap={metalTex.roughnessMap}
               roughness={0.3}
               metalness={0.76}
@@ -360,7 +366,7 @@ export function TradingOutpostZone() {
               color="#9aa7b4"
               map={metalTex.map}
               normalMap={metalTex.normalMap}
-              normalScale={new THREE.Vector2(0.65, 0.65)}
+              normalScale={TRADE_NORMAL_065}
               roughnessMap={metalTex.roughnessMap}
               roughness={0.3}
               metalness={0.76}
@@ -609,7 +615,7 @@ export function TradingOutpostZone() {
               color="#7d8996"
               map={metalTex.map}
               normalMap={metalTex.normalMap}
-              normalScale={new THREE.Vector2(0.6, 0.6)}
+              normalScale={TRADE_NORMAL_060}
               roughnessMap={metalTex.roughnessMap}
               aoMap={metalTex.aoMap}
               aoMapIntensity={0.55}
@@ -720,9 +726,6 @@ export function TradingOutpostZone() {
           </group>
           <GlowHalo position={[0, 1.75, 0]} color="#fbbf24" size={3.2} opacity={0.48} />
           <LightPool position={[0, 0.08, 0]} color="#fbbf24" radius={2.4} opacity={0.28} />
-          {!isMobile && (
-            <pointLight position={[0, 1.6, 0]} color="#fbbf24" intensity={4.0} distance={9} decay={2} />
-          )}
         </group>
 
         {/* Rounded tech kiosk pods + glowing floor uplights + mini cyan terminal */}

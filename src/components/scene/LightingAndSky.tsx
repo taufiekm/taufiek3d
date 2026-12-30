@@ -175,13 +175,13 @@ export function LightingAndSky() {
 
       {/* Dramatic golden-hour raking sun + Mars ground bounce + subtle cosmic rim */}
       <ambientLight intensity={0.09} color="#ffdcc2" />
-      <hemisphereLight args={['#8fb8f0', '#6e3b2e', 0.48]} />
+      <hemisphereLight args={['#9bb6f5', '#6e3b2e', 0.52]} />
       <directionalLight
         position={[44, 25, 24]}
         intensity={3.35}
         color="#ffe3ba"
         castShadow
-        shadow-mapSize={isMobile ? [1024, 1024] : [4096, 4096]}
+        shadow-mapSize={isMobile ? [1024, 1024] : [2048, 2048]}
         shadow-radius={4}
         shadow-camera-left={-36}
         shadow-camera-right={36}
@@ -193,7 +193,6 @@ export function LightingAndSky() {
         shadow-normalBias={0.028}
       />
       <directionalLight position={[-30, 14, -26]} intensity={0.55} color="#5eead4" />
-      <directionalLight position={[14, 10, -32]} intensity={0.24} color="#a78bfa" />
 
       {/* Physically coherent Mars-twilight HDRI environment reflections */}
       <Environment resolution={isMobile ? 128 : 256} frames={1} environmentIntensity={isMobile ? 0.62 : 0.76}>
@@ -260,7 +259,7 @@ export function LightingAndSky() {
       <Stars
         radius={125}
         depth={45}
-        count={isMobile ? 1600 : 3200}
+        count={isMobile ? 1600 : 2200}
         factor={4.0}
         saturation={0.52}
         fade
@@ -269,7 +268,7 @@ export function LightingAndSky() {
 
       {/* Ambient warm golden firefly motes & cool aurora dust sparkles */}
       <Sparkles
-        count={isMobile ? 42 : 85}
+        count={isMobile ? 42 : 55}
         scale={[56, 13, 56]}
         position={[0, 5.5, 0]}
         size={3.4}
@@ -278,7 +277,7 @@ export function LightingAndSky() {
         color="#ffe29a"
       />
       <Sparkles
-        count={isMobile ? 28 : 52}
+        count={isMobile ? 28 : 32}
         scale={[74, 20, 68]}
         position={[0, 7.5, -4]}
         size={4.0}
@@ -301,20 +300,6 @@ export function LightingAndSky() {
         material={auroraMat2}
       >
         <cylinderGeometry args={[36, 40, 16, 64, 1, true, 0, Math.PI * 2]} />
-      </mesh>
-
-      {/* Soft glowing nebula halo spheres in the far background */}
-      <mesh position={[-38, 12, -48]}>
-        <sphereGeometry args={[18, 24, 24]} />
-        <meshBasicMaterial color="#14b8a6" transparent opacity={0.055} depthWrite={false} />
-      </mesh>
-      <mesh position={[34, 14, -46]}>
-        <sphereGeometry args={[20, 24, 24]} />
-        <meshBasicMaterial color="#8b5cf6" transparent opacity={0.06} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, -14, -22]}>
-        <sphereGeometry args={[26, 24, 24]} />
-        <meshBasicMaterial color="#38bdf8" transparent opacity={0.045} depthWrite={false} />
       </mesh>
 
       {/* Floating photogrammetry asteroid rocks around the island perimeter */}

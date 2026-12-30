@@ -10,9 +10,15 @@ import {
   getStoneBrickTextures,
   getWoodPlankTextures,
 } from '../../../utils/proceduralTextures';
-import { isMobileDevice } from '../../../utils/device';
 import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
+
+const OBS_NORMAL_045 = new THREE.Vector2(0.45, 0.45);
+const OBS_NORMAL_050 = new THREE.Vector2(0.5, 0.5);
+const OBS_NORMAL_055 = new THREE.Vector2(0.55, 0.55);
+const OBS_NORMAL_060 = new THREE.Vector2(0.6, 0.6);
+const OBS_NORMAL_070 = new THREE.Vector2(0.7, 0.7);
+const OBS_NORMAL_075 = new THREE.Vector2(0.75, 0.75);
 
 // Clean, plain white-and-grey dome observatories.
 // STRICTLY NO social media icons, NO text signs, NO logos, NO phone numbers.
@@ -38,7 +44,7 @@ function PlainObservatoryDome({
           color="#e6e2dc"
           map={plasterTex.map}
           normalMap={plasterTex.normalMap}
-          normalScale={new THREE.Vector2(0.55, 0.55)}
+          normalScale={OBS_NORMAL_055}
           roughnessMap={plasterTex.roughnessMap}
           aoMap={plasterTex.aoMap}
           aoMapIntensity={0.55}
@@ -52,7 +58,7 @@ function PlainObservatoryDome({
           color="#d4ad5a"
           map={metalTex.map}
           normalMap={metalTex.normalMap}
-          normalScale={new THREE.Vector2(0.5, 0.5)}
+          normalScale={OBS_NORMAL_050}
           roughness={0.24}
           metalness={0.86}
           envMapIntensity={1.35}
@@ -65,7 +71,7 @@ function PlainObservatoryDome({
           color="#d8dbe0"
           map={metalTex.map}
           normalMap={metalTex.normalMap}
-          normalScale={new THREE.Vector2(0.5, 0.5)}
+          normalScale={OBS_NORMAL_050}
           roughnessMap={metalTex.roughnessMap}
           roughness={0.34}
           metalness={0.44}
@@ -78,7 +84,7 @@ function PlainObservatoryDome({
           color="#b48358"
           map={woodTex.map}
           normalMap={woodTex.normalMap}
-          normalScale={new THREE.Vector2(0.5, 0.5)}
+          normalScale={OBS_NORMAL_050}
           roughnessMap={woodTex.roughnessMap}
           aoMap={woodTex.aoMap}
           aoMapIntensity={0.55}
@@ -96,7 +102,7 @@ function PlainObservatoryDome({
               color="#c8a256"
               map={metalTex.map}
               normalMap={metalTex.normalMap}
-              normalScale={new THREE.Vector2(0.5, 0.5)}
+              normalScale={OBS_NORMAL_050}
               roughness={0.24}
               metalness={0.86}
               envMapIntensity={1.35}
@@ -141,7 +147,6 @@ function PlainObservatoryDome({
 export function ObservatoryZone() {
   const [x, , z] = ZONE_BY_ID.observatory.position;
   const y = getTerrainHeight(x, z);
-  const isMobile = useMemo(() => isMobileDevice(), []);
   const slateTex = useMemo(() => getSlateTextures(), []);
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
@@ -157,7 +162,7 @@ export function ObservatoryZone() {
             color="#cfc8c0"
             map={stoneTex.map}
             normalMap={stoneTex.normalMap}
-            normalScale={new THREE.Vector2(0.75, 0.75)}
+            normalScale={OBS_NORMAL_075}
             roughness={0.82}
           />
         </mesh>
@@ -188,7 +193,7 @@ export function ObservatoryZone() {
                 color="#c8a256"
                 map={metalTex.map}
                 normalMap={metalTex.normalMap}
-                normalScale={new THREE.Vector2(0.45, 0.45)}
+                normalScale={OBS_NORMAL_045}
                 roughness={0.24}
                 metalness={0.86}
                 envMapIntensity={1.35}
@@ -204,7 +209,7 @@ export function ObservatoryZone() {
             color="#455061"
             map={slateTex.map}
             normalMap={slateTex.normalMap}
-            normalScale={new THREE.Vector2(0.6, 0.6)}
+            normalScale={OBS_NORMAL_060}
             roughnessMap={slateTex.roughnessMap}
             aoMap={slateTex.aoMap}
             aoMapIntensity={0.55}
@@ -257,7 +262,7 @@ export function ObservatoryZone() {
             color="#b8b2ac"
             map={stoneTex.map}
             normalMap={stoneTex.normalMap}
-            normalScale={new THREE.Vector2(0.7, 0.7)}
+            normalScale={OBS_NORMAL_070}
             roughnessMap={stoneTex.roughnessMap}
             aoMap={stoneTex.aoMap}
             aoMapIntensity={0.55}
@@ -269,7 +274,7 @@ export function ObservatoryZone() {
             color="#b8b2ac"
             map={stoneTex.map}
             normalMap={stoneTex.normalMap}
-            normalScale={new THREE.Vector2(0.7, 0.7)}
+            normalScale={OBS_NORMAL_070}
             roughnessMap={stoneTex.roughnessMap}
             aoMap={stoneTex.aoMap}
             aoMapIntensity={0.55}
@@ -296,10 +301,6 @@ export function ObservatoryZone() {
             <GlowHalo position={[0, 1.16, 0]} color="#ffd166" size={1.5} opacity={0.56} />
           </group>
         ))}
-
-        {!isMobile && (
-          <pointLight position={[0, 3.0, 0]} color="#ffe599" intensity={4.0} distance={14} decay={2} />
-        )}
       </ZoneInteractable>
     </group>
   );

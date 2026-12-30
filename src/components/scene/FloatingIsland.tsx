@@ -457,6 +457,7 @@ function PhotogrammetryMesas() {
         args={[boulderMesh.geometry, boulderMat, tierInstances.length]}
         castShadow
         receiveShadow
+        frustumCulled={false}
       />
     </group>
   );
@@ -466,7 +467,7 @@ function PhotogrammetryMesas() {
 function PhotogrammetryBouldersAndOutcrops() {
   const gltf = useGLTF(BOULDER_GLB_URL);
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
-  const outcropCount = useMemo(() => (isMobileDevice() ? 20 : 36), []);
+  const outcropCount = useMemo(() => (isMobileDevice() ? 14 : 24), []);
 
   const boulderMesh = useMemo(() => extractFirstMesh(gltf.scene), [gltf.scene]);
   const boulderMat = useMemo(
@@ -597,6 +598,7 @@ function PhotogrammetryBouldersAndOutcrops() {
       args={[boulderMesh.geometry, boulderMat, items.length]}
       castShadow
       receiveShadow
+      frustumCulled={false}
     />
   );
 }
@@ -605,7 +607,7 @@ function PhotogrammetryBouldersAndOutcrops() {
 function PhotogrammetryTalusStones() {
   const gltf = useGLTF(STONES_GLB_URL);
   const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
-  const count = useMemo(() => (isMobileDevice() ? 85 : 165), []);
+  const count = useMemo(() => (isMobileDevice() ? 55 : 100), []);
 
   const stoneMeshes = useMemo(
     () => extractNamedMeshes(gltf.scene, ['stone_a', 'stone_b', 'stone_c', 'stone_d', 'stone_e']),
@@ -736,6 +738,7 @@ function PhotogrammetryTalusStones() {
             }}
             args={[m.geometry, sharedMat, items.length]}
             receiveShadow
+            frustumCulled={false}
           />
         );
       })}
@@ -754,7 +757,7 @@ const HERO_DESERT_BUSH_COORDS: [number, number][] = [
 function PhotogrammetryDesertBushes() {
   const gltf = useGLTF(DESERT_BUSHES_GLB_URL);
   const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
-  const extraCount = useMemo(() => (isMobileDevice() ? 16 : 32), []);
+  const extraCount = useMemo(() => (isMobileDevice() ? 8 : 14), []);
 
   const bushMeshes = useMemo(
     () => extractNamedMeshes(gltf.scene, ['bush_a', 'bush_b', 'bush_c', 'bush_d']),
@@ -791,7 +794,9 @@ function PhotogrammetryDesertBushes() {
       const hz = getTerrainHeight(x, z + 0.6) - getTerrainHeight(x, z - 0.6);
       const tiltZ = -Math.atan2(hx, 1.2) * 0.6;
       const tiltX = Math.atan2(hz, 1.2) * 0.6;
-      out[bucketIdx % nShapes].push({
+      // Bias toward lighter bush_b/c/d variants (~1 in 6 uses hero bush_a 5K tris)
+      const targetBucket = bucketIdx % 6 === 0 ? 0 : 1 + (bucketIdx % Math.max(1, nShapes - 1));
+      out[targetBucket].push({
         x,
         y: getTerrainHeight(x, z) - 0.04,
         z,
@@ -904,6 +909,7 @@ function PhotogrammetryDesertBushes() {
             }}
             args={[m.geometry, sharedMat, items.length]}
             receiveShadow
+            frustumCulled={false}
           />
         );
       })}
@@ -1349,7 +1355,7 @@ export function FloatingIsland() {
   return (
     <group>
       {/* Main terrain with Poly Haven rocky_trail_02 PBR maps + baked cracks */}
-      <mesh geometry={topGeometry} receiveShadow castShadow>
+      <mesh geometry={topGeometry} receiveShadow>
         <meshStandardMaterial
           vertexColors
           color="#ffdcc4"
@@ -1471,7 +1477,6 @@ export function FloatingIsland() {
           smoothness={3}
           position={[x, getTerrainHeight(x, z) + 0.08, z]}
           rotation={[0, rotY, 0]}
-          castShadow
           receiveShadow
         >
           <meshStandardMaterial

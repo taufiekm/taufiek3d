@@ -16,6 +16,7 @@ import { ZoneInteractable } from './ZoneInteractable';
 const DESERT_BUSHES_GLB_URL = `${import.meta.env.BASE_URL}models/desert-bushes.glb`;
 const BOOKA_NORMAL_045 = new THREE.Vector2(0.45, 0.45);
 const BOOKA_NORMAL_050 = new THREE.Vector2(0.5, 0.5);
+const BOOKA_NORMAL_055 = new THREE.Vector2(0.55, 0.55);
 const BOOKA_NORMAL_060 = new THREE.Vector2(0.6, 0.6);
 
 function BookaBushCrown({
@@ -138,7 +139,7 @@ function DomeUnit({
           color="#ebe5dc"
           map={plasterTex.map}
           normalMap={plasterTex.normalMap}
-          normalScale={new THREE.Vector2(0.45, 0.45)}
+          normalScale={BOOKA_NORMAL_045}
           roughnessMap={plasterTex.roughnessMap}
           roughness={0.68}
         />
@@ -463,7 +464,7 @@ export function BookingPavilionZone() {
               color="#b8eef5"
               map={waterTex.map}
               normalMap={waterTex.normalMap}
-              normalScale={new THREE.Vector2(0.55, 0.55)}
+              normalScale={BOOKA_NORMAL_055}
               emissive="#38bdf8"
               emissiveIntensity={0.55}
               roughness={0.05}
@@ -492,7 +493,7 @@ export function BookingPavilionZone() {
           <group key={`bed-${bi}`} position={[bed.cx, 0, bed.cz]} rotation={[0, bed.ang, 0]}>
             <ContactShadowDecal position={[0, 0.03, 0]} radiusX={1.35} radiusZ={0.62} opacity={0.3} />
             <RoundedBox args={[2.1, 0.32, 0.62]} radius={0.08} smoothness={3} position={[0, 0.16, 0]} castShadow receiveShadow>
-              <meshStandardMaterial color="#d8cfc6" map={stoneTex.map} normalMap={stoneTex.normalMap} normalScale={new THREE.Vector2(0.6, 0.6)} roughness={0.82} />
+              <meshStandardMaterial color="#d8cfc6" map={stoneTex.map} normalMap={stoneTex.normalMap} normalScale={BOOKA_NORMAL_060} roughness={0.82} />
             </RoundedBox>
             {bed.flowers.map((col, fi) => (
               <group key={fi} position={[-0.65 + fi * 0.65, 0.36, 0]}>

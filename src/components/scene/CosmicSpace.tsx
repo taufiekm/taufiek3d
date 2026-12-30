@@ -1,112 +1,122 @@
-import { useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { getGlowSpriteTexture, getRockyTrailTextures } from '../../utils/proceduralTextures';
+import { getGlowSpriteTexture } from '../../utils/proceduralTextures';
 import { isMobileDevice } from '../../utils/device';
 
-// 360-degree GLSL Nebula + Milky Way stardust skydome
-const NEBULA_VERT = /* glsl */ `
-  varying vec3 vDir;
-  void main() {
-    vDir = normalize(position);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
+const BOULDER_GLB_URL = `${import.meta.env.BASE_URL}models/boulder-01.glb`;
+const BELT_NORMAL_SCALE = new THREE.Vector2(1.2, 1.2);
 
-const NEBULA_FRAG = /* glsl */ `
-  uniform float uTime;
-  varying vec3 vDir;
+// One-time pre-baked 1024x512 seamless equirectangular nebula + Milky Way skydome texture
+// (replaces heavy per-pixel 3D FBM fragment shader at ~0% ongoing GPU cost)
+function createCosmicSkydomeTexture(): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
 
-  float hash(vec3 p) {
-    p = fract(p * 0.3183099 + 0.1);
-    p *= 17.0;
-    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-  }
+  // Deep midnight-indigo vertical sky gradient (smooth nebula only; crisp pinpoint stars come from Drei <Stars>)
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0.0, '#060817');
+  bg.addColorStop(0.45, '#0e0b22');
+  bg.addColorStop(0.72, '#091024');
+  bg.addColorStop(1.0, '#070918');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
 
-  float noise(vec3 x) {
-    vec3 i = floor(x);
-    vec3 f = fract(x);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(
-        mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
-        mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x),
-        f.y
-      ),
-      mix(
-        mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
-        mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x),
-        f.y
-      ),
-      f.z
-    );
-  }
-
-  float fbm(vec3 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 4; i++) {
-      v += a * noise(p);
-      p = p * 2.03 + vec3(1.7, 9.2, 4.1);
-      a *= 0.5;
+  // Seamless horizontal wrap helper (draws at x, x-w, x+w whenever a cloud nears the seam)
+  const drawWrappedEllipse = (
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    rot: number,
+    colorStops: [number, string][]
+  ) => {
+    const offsets = [0];
+    if (cx - Math.max(rx, ry) < 0) offsets.push(w);
+    if (cx + Math.max(rx, ry) > w) offsets.push(-w);
+    for (const ox of offsets) {
+      ctx.save();
+      ctx.translate(cx + ox, cy);
+      ctx.rotate(rot);
+      ctx.scale(1, ry / rx);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+      for (const [stop, col] of colorStops) g.addColorStop(stop, col);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
-    return v;
+  };
+
+  ctx.globalCompositeOperation = 'screen';
+
+  // Soft horizon teal-violet atmospheric aurora lift
+  const horizon = ctx.createLinearGradient(0, h * 0.36, 0, h * 0.72);
+  horizon.addColorStop(0.0, 'rgba(13, 158, 168, 0)');
+  horizon.addColorStop(0.48, 'rgba(26, 128, 152, 0.22)');
+  horizon.addColorStop(0.68, 'rgba(117, 61, 199, 0.16)');
+  horizon.addColorStop(1.0, 'rgba(9, 12, 29, 0)');
+  ctx.fillStyle = horizon;
+  ctx.fillRect(0, h * 0.36, w, h * 0.36);
+
+  // Layered deterministic nebula clouds (teal, violet, warm rose)
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const palettes: [string, string][] = [
+    ['rgba(13,158,168,0.22)', 'rgba(13,158,168,0)'],
+    ['rgba(117,61,199,0.24)', 'rgba(117,61,199,0)'],
+    ['rgba(194,71,148,0.16)', 'rgba(194,71,148,0)'],
+    ['rgba(56,189,248,0.16)', 'rgba(56,189,248,0)'],
+  ];
+  for (let i = 0; i < 24; i++) {
+    const cx = rand() * w;
+    const cy = h * (0.12 + rand() * 0.74);
+    const rx = 95 + rand() * 195;
+    const ry = 55 + rand() * 115;
+    const rot = (rand() - 0.5) * 0.85;
+    const [inner, outer] = palettes[i % palettes.length];
+    drawWrappedEllipse(cx, cy, rx, ry, rot, [
+      [0.0, inner],
+      [0.55, inner.replace(/0\.\d+\)$/, '0.07)')],
+      [1.0, outer],
+    ]);
   }
 
-  void main() {
-    vec3 d = normalize(vDir);
-    float t = uTime * 0.012;
-
-    // Deep midnight-indigo cosmic base with subtle vertical horizon glow
-    vec3 col = mix(vec3(0.032, 0.038, 0.105), vec3(0.075, 0.055, 0.165), smoothstep(-0.6, 0.65, d.y));
-
-    // Swirling nebula clouds
-    float n1 = fbm(d * 2.4 + vec3(t, -t * 0.6, 0.0));
-    float n2 = fbm(d * 3.8 + vec3(-t * 0.5, t * 0.4, 3.2));
-    float n3 = fbm(d * 5.2 - vec3(1.5, 2.1, -t * 0.7));
-
-    vec3 teal = vec3(0.05, 0.62, 0.66);
-    vec3 violet = vec3(0.46, 0.24, 0.78);
-    vec3 rose = vec3(0.76, 0.28, 0.58);
-    vec3 gold = vec3(0.95, 0.72, 0.36);
-
-    // Rich teal and violet nebula banks wrapping 360 degrees
-    col += teal * smoothstep(0.42, 0.85, n1) * 0.42;
-    col += violet * smoothstep(0.40, 0.84, n2) * 0.46;
-    col += rose * smoothstep(0.54, 0.88, n3) * 0.28;
-
-    // Diagonal luminous Milky Way band across the heavens
-    float mwCoord = d.y * 0.72 + d.x * 0.48 - d.z * 0.36;
-    float mwBand = exp(-mwCoord * mwCoord * 11.0);
-    float mwDust = fbm(d * 6.4 + vec3(0.0, t * 0.25, 0.0));
-    col += mix(vec3(0.28, 0.58, 0.85), vec3(0.68, 0.42, 0.88), n2) * mwBand * (0.28 + 0.45 * mwDust);
-    col += gold * mwBand * smoothstep(0.58, 0.9, mwDust) * 0.22;
-
-    // Subtle lower horizon teal aurora lift so zoomed-out top-down views look lush
-    float rimGlow = exp(-abs(d.y + 0.12) * 3.4);
-    col += mix(teal, violet, n1) * rimGlow * 0.20;
-
-    // Crisp soft circular twinkling stars (smooth radial falloff inside each cell, zero square blocks)
-    vec3 starPos = d * 120.0;
-    vec3 cellId = floor(starPos);
-    vec3 cellUv = fract(starPos) - 0.5;
-    float starRand = hash(cellId);
-    if (starRand > 0.968) {
-      vec3 jitter = vec3(
-        hash(cellId + 1.3) - 0.5,
-        hash(cellId + 2.7) - 0.5,
-        hash(cellId + 4.1) - 0.5
-      ) * 0.45;
-      float dist = length(cellUv - jitter);
-      float dot = smoothstep(0.16, 0.015, dist);
-      float tw = 0.65 + 0.35 * sin(uTime * 2.4 + starRand * 95.0);
-      vec3 sCol = mix(vec3(0.86, 0.95, 1.0), gold, fract(starRand * 37.0));
-      col += sCol * dot * tw * 1.15;
-    }
-
-    gl_FragColor = vec4(col, 1.0);
+  // Diagonal luminous Milky Way band with subtle golden core wisps
+  for (let i = 0; i < 28; i++) {
+    const t = i / 28;
+    const cx = t * w;
+    const cy = h * (0.5 + Math.sin(t * Math.PI * 2 + 0.6) * 0.22);
+    const rx = 85 + rand() * 90;
+    const ry = 42 + rand() * 48;
+    const rot = Math.cos(t * Math.PI * 2 + 0.6) * 0.55;
+    drawWrappedEllipse(cx, cy, rx, ry, rot, [
+      [0.0, i % 3 === 0 ? 'rgba(242,184,92,0.14)' : 'rgba(118,162,238,0.18)'],
+      [0.55, 'rgba(154,108,228,0.09)'],
+      [1.0, 'rgba(0,0,0,0)'],
+    ]);
   }
-`;
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 // Rotating spiral galaxy shader for a focal deep-space landmark
 const GALAXY_VERT = /* glsl */ `
@@ -296,23 +306,90 @@ const SHOOTING_STARS: ShootingStarSpec[] = [
   { start: [-46, 26, -62], dir: [0.95, -0.22, 0.4], speed: 44, period: 10.4, offset: 6.9, color: '#7dd3fc' },
 ];
 
+interface BeltRockItem {
+  angle: number;
+  r: number;
+  y: number;
+  s: number;
+  rot: [number, number, number];
+}
+
+// Single-draw-call orbiting outer asteroid belt built from real photogrammetry boulder-01.glb
+function PhotogrammetryAsteroidBelt({ beltRocks }: { beltRocks: BeltRockItem[] }) {
+  const gltf = useGLTF(BOULDER_GLB_URL);
+  const meshRef = useRef<THREE.InstancedMesh | null>(null);
+
+  const boulderMesh = useMemo<THREE.Mesh | null>(() => {
+    let found: THREE.Mesh | null = null;
+    gltf.scene.traverse((child) => {
+      if (!found && (child as THREE.Mesh).isMesh) found = child as THREE.Mesh;
+    });
+    return found;
+  }, [gltf.scene]);
+
+  const rockMat = useMemo(() => {
+    const raw = boulderMesh?.material;
+    const src = (Array.isArray(raw) ? raw[0] : raw) as THREE.MeshStandardMaterial | undefined;
+    return new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#ffffff'),
+      map: src?.map ?? null,
+      normalMap: src?.normalMap ?? null,
+      normalScale: BELT_NORMAL_SCALE,
+      roughnessMap: src?.roughnessMap ?? null,
+      roughness: 0.92,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+      envMapIntensity: 0.55,
+      fog: false,
+    });
+  }, [boulderMesh]);
+
+  useEffect(() => {
+    return () => {
+      rockMat.dispose();
+    };
+  }, [rockMat]);
+
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    const palette = [
+      new THREE.Color('#f5ccb8'),
+      new THREE.Color('#efc4b2'),
+      new THREE.Color('#ffd8c6'),
+      new THREE.Color('#e6b8a2'),
+    ];
+    for (let i = 0; i < beltRocks.length; i++) {
+      const b = beltRocks[i];
+      dummy.position.set(Math.cos(b.angle) * b.r, b.y, Math.sin(b.angle) * b.r);
+      dummy.rotation.set(b.rot[0], b.rot[1], b.rot[2]);
+      dummy.scale.set(b.s * 1.45, b.s * 1.05, b.s * 1.25);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, palette[i % palette.length]);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [beltRocks]);
+
+  if (!boulderMesh) return null;
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[boulderMesh.geometry, rockMat, beltRocks.length]}
+      frustumCulled={false}
+      raycast={() => null}
+    />
+  );
+}
+
 export function CosmicSpace() {
   const isMobile = useMemo(() => isMobileDevice(), []);
   const glowTex = useMemo(() => getGlowSpriteTexture(), []);
-  const rockTex = useMemo(() => getRockyTrailTextures(), []);
-
-  const nebulaMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 } },
-        vertexShader: NEBULA_VERT,
-        fragmentShader: NEBULA_FRAG,
-        side: THREE.BackSide,
-        depthWrite: false,
-        fog: false,
-      }),
-    []
-  );
+  const skydomeTex = useMemo(() => createCosmicSkydomeTexture(), []);
+  const skydomeRef = useRef<THREE.Mesh | null>(null);
 
   const galaxyMat = useMemo(
     () =>
@@ -370,6 +447,17 @@ export function CosmicSpace() {
   );
   const ringTex = useMemo(() => createRingTexture(), []);
   const trailTex = useMemo(() => createShootingStarTrailTexture(), []);
+
+  useEffect(() => {
+    return () => {
+      skydomeTex.dispose();
+      gasGiantTex.dispose();
+      iceMoonTex.dispose();
+      warmPlanetTex.dispose();
+      ringTex.dispose();
+      trailTex.dispose();
+    };
+  }, [skydomeTex, gasGiantTex, iceMoonTex, warmPlanetTex, ringTex, trailTex]);
   const normalizedDirs = useMemo(
     () => SHOOTING_STARS.map((s) => new THREE.Vector3(...s.dir).normalize()),
     []
@@ -400,10 +488,10 @@ export function CosmicSpace() {
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime % 1800;
-    nebulaMat.uniforms.uTime.value = t;
     galaxyMat.uniforms.uTime.value = t;
     rimAuroraMat.uniforms.uTime.value = t;
 
+    if (skydomeRef.current) skydomeRef.current.rotation.y += delta * 0.004;
     if (beltRef.current) beltRef.current.rotation.y += delta * 0.018;
     if (gasGiantRef.current) gasGiantRef.current.rotation.y += delta * 0.04;
     if (ringRef.current) ringRef.current.rotation.z += delta * 0.015;
@@ -450,9 +538,10 @@ export function CosmicSpace() {
 
   return (
     <group>
-      {/* 360° swirling nebula + Milky Way skydome */}
-      <mesh material={nebulaMat} raycast={() => null}>
-        <sphereGeometry args={[175, isMobile ? 32 : 48, isMobile ? 24 : 32]} />
+      {/* Pre-baked 360° nebula + Milky Way skydome (gently rotating at ~0% GPU cost) */}
+      <mesh ref={skydomeRef} raycast={() => null}>
+        <sphereGeometry args={[175, isMobile ? 24 : 32, isMobile ? 16 : 24]} />
+        <meshBasicMaterial map={skydomeTex} side={THREE.BackSide} depthWrite={false} fog={false} />
       </mesh>
 
       {/* Island-hugging translucent teal-violet aurora halo (stunning from top-down & 3/4) */}
@@ -582,25 +671,11 @@ export function CosmicSpace() {
         </sprite>
       </group>
 
-      {/* Slowly orbiting distant asteroid dust belt */}
+      {/* Slowly orbiting distant photogrammetry asteroid belt (1 InstancedMesh draw call) */}
       <group ref={beltRef}>
-        {beltRocks.map((b, idx) => (
-          <mesh
-            key={idx}
-            position={[Math.cos(b.angle) * b.r, b.y, Math.sin(b.angle) * b.r]}
-            rotation={b.rot}
-            scale={[b.s * 1.2, b.s * 0.85, b.s]}
-            raycast={() => null}
-          >
-            <dodecahedronGeometry args={[1, 0]} />
-            <meshStandardMaterial
-              color={idx % 3 === 0 ? '#b794dc' : '#a88378'}
-              map={rockTex.map}
-              roughness={0.92}
-              fog={false}
-            />
-          </mesh>
-        ))}
+        <Suspense fallback={null}>
+          <PhotogrammetryAsteroidBelt beltRocks={beltRocks} />
+        </Suspense>
       </group>
 
       {/* Smooth feathered shooting stars streaking across the deep-space sky */}

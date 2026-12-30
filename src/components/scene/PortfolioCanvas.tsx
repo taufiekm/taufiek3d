@@ -62,7 +62,7 @@ export function PortfolioCanvas() {
     >
       <Canvas
         shadows
-        dpr={isMobile ? [1, 1.35] : [1, 2]}
+        dpr={isMobile ? [1, 1.25] : [1, 1.5]}
         camera={{ position: [3.2, 4.1, 33.6], fov: 44, near: 0.6, far: 260 }}
         gl={{
           antialias: !isMobile,

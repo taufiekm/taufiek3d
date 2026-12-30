@@ -4,14 +4,15 @@ import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
 import { getBrushedMetalTextures, getSlateTextures } from '../../../utils/proceduralTextures';
-import { isMobileDevice } from '../../../utils/device';
 import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
+
+const PAD_NORMAL_055 = new THREE.Vector2(0.55, 0.55);
+const PAD_NORMAL_065 = new THREE.Vector2(0.65, 0.65);
 
 export function LandingPadZone() {
   const [x, , z] = ZONE_BY_ID.arrival.position;
   const y = getTerrainHeight(x, z);
-  const isMobile = useMemo(() => isMobileDevice(), []);
   const slateTex = useMemo(() => getSlateTextures(), []);
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
 
@@ -26,7 +27,7 @@ export function LandingPadZone() {
             color="#9aa2b0"
             map={metalTex.map}
             normalMap={metalTex.normalMap}
-            normalScale={new THREE.Vector2(0.65, 0.65)}
+            normalScale={PAD_NORMAL_065}
             roughnessMap={metalTex.roughnessMap}
             roughness={0.32}
             metalness={0.76}
@@ -41,7 +42,7 @@ export function LandingPadZone() {
             color="#4a505c"
             map={slateTex.map}
             normalMap={slateTex.normalMap}
-            normalScale={new THREE.Vector2(0.55, 0.55)}
+            normalScale={PAD_NORMAL_055}
             roughnessMap={slateTex.roughnessMap}
             roughness={0.58}
             metalness={0.28}
@@ -81,7 +82,7 @@ export function LandingPadZone() {
                 color="#8a92a0"
                 map={metalTex.map}
                 normalMap={metalTex.normalMap}
-                normalScale={new THREE.Vector2(0.65, 0.65)}
+                normalScale={PAD_NORMAL_065}
                 roughnessMap={metalTex.roughnessMap}
                 roughness={0.32}
                 metalness={0.76}
@@ -117,9 +118,6 @@ export function LandingPadZone() {
 
         {/* Soft warm pad light & glow pool */}
         <LightPool position={[0, 0.22, 0]} color="#ffcf66" radius={4.2} opacity={0.24} />
-        {!isMobile && (
-          <pointLight position={[0, 2.2, 0]} color="#ffd580" intensity={3.2} distance={12} decay={2} />
-        )}
       </ZoneInteractable>
     </group>
   );

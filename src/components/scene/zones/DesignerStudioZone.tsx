@@ -9,12 +9,16 @@ import {
   getStoneBrickTextures,
   getWoodPlankTextures,
 } from '../../../utils/proceduralTextures';
-import { isMobileDevice } from '../../../utils/device';
 import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
+const STUDIO_NORMAL_050 = new THREE.Vector2(0.5, 0.5);
+const STUDIO_NORMAL_055 = new THREE.Vector2(0.55, 0.55);
+const STUDIO_NORMAL_060 = new THREE.Vector2(0.6, 0.6);
+const STUDIO_NORMAL_070 = new THREE.Vector2(0.7, 0.7);
+const STUDIO_NORMAL_075 = new THREE.Vector2(0.75, 0.75);
+
 export function DesignerStudioZone() {
-  const isMobile = useMemo(() => isMobileDevice(), []);
   const [x, , z] = ZONE_BY_ID.studio.position;
   const y = getTerrainHeight(x, z);
   const woodTex = useMemo(() => getWoodPlankTextures(), []);
@@ -40,7 +44,7 @@ export function DesignerStudioZone() {
             color="#a6754e"
             map={woodTex.map}
             normalMap={woodTex.normalMap}
-            normalScale={new THREE.Vector2(0.75, 0.75)}
+            normalScale={STUDIO_NORMAL_075}
             roughness={0.8}
           />
         </mesh>
@@ -61,7 +65,7 @@ export function DesignerStudioZone() {
             color="#b07d56"
             map={woodTex.map}
             normalMap={woodTex.normalMap}
-            normalScale={new THREE.Vector2(0.7, 0.7)}
+            normalScale={STUDIO_NORMAL_070}
             roughness={0.82}
           />
         </RoundedBox>
@@ -73,7 +77,7 @@ export function DesignerStudioZone() {
             color="#c9bfb4"
             map={stoneTex.map}
             normalMap={stoneTex.normalMap}
-            normalScale={new THREE.Vector2(0.75, 0.75)}
+            normalScale={STUDIO_NORMAL_075}
             roughness={0.82}
           />
         </mesh>
@@ -82,7 +86,7 @@ export function DesignerStudioZone() {
         <group position={[0, 0.75, 0]}>
           {/* Desk */}
           <RoundedBox args={[1.4, 0.12, 0.85]} radius={0.04} smoothness={2} position={[1.15, 0.55, 0.4]} castShadow>
-            <meshStandardMaterial color="#b58052" map={woodTex.map} normalMap={woodTex.normalMap} normalScale={new THREE.Vector2(0.55, 0.55)} roughness={0.78} />
+            <meshStandardMaterial color="#b58052" map={woodTex.map} normalMap={woodTex.normalMap} normalScale={STUDIO_NORMAL_055} roughness={0.78} />
           </RoundedBox>
           {/* Cozy swivel chair */}
           <mesh position={[0.9, 0.34, 1.15]} castShadow>
@@ -105,7 +109,7 @@ export function DesignerStudioZone() {
           </mesh>
           {/* Bookshelf with tiny rolled paper scrolls on top */}
           <RoundedBox args={[1.65, 2.0, 0.5]} radius={0.07} smoothness={3} position={[0.15, 1.25, -1.65]} castShadow>
-            <meshStandardMaterial color="#9e6d45" map={woodTex.map} normalMap={woodTex.normalMap} normalScale={new THREE.Vector2(0.6, 0.6)} roughness={0.82} />
+            <meshStandardMaterial color="#9e6d45" map={woodTex.map} normalMap={woodTex.normalMap} normalScale={STUDIO_NORMAL_060} roughness={0.82} />
           </RoundedBox>
           {[-0.35, 0.0, 0.35].map((sx, si) => (
             <mesh key={`scroll-${si}`} position={[0.15 + sx, 2.34, -1.65]} rotation={[0, 0, Math.PI / 2]}>
@@ -158,7 +162,7 @@ export function DesignerStudioZone() {
               color="#a69e94"
               map={stoneTex.map}
               normalMap={stoneTex.normalMap}
-              normalScale={new THREE.Vector2(0.7, 0.7)}
+              normalScale={STUDIO_NORMAL_070}
               roughnessMap={stoneTex.roughnessMap}
               aoMap={stoneTex.aoMap}
               aoMapIntensity={0.55}
@@ -181,9 +185,6 @@ export function DesignerStudioZone() {
             />
           </mesh>
           <GlowHalo position={[0, 1.65, 0]} color="#67e8f9" size={3.2} opacity={0.56} />
-          {!isMobile && (
-            <pointLight position={[0, 1.85, 0]} color="#67e8f9" intensity={5.2} distance={11} decay={2} />
-          )}
         </group>
 
         {/* Small brass tripod telescope */}
@@ -198,7 +199,7 @@ export function DesignerStudioZone() {
               color="#c8a256"
               map={metalTex.map}
               normalMap={metalTex.normalMap}
-              normalScale={new THREE.Vector2(0.5, 0.5)}
+              normalScale={STUDIO_NORMAL_050}
               roughness={0.24}
               metalness={0.86}
               envMapIntensity={1.35}

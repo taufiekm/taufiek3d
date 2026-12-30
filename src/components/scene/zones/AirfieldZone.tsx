@@ -20,7 +20,9 @@ import { ContactShadowDecal, GlowHalo } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 import { isMobileDevice } from '../../../utils/device';
 
+const NORMAL_045 = new THREE.Vector2(0.45, 0.45);
 const NORMAL_055 = new THREE.Vector2(0.55, 0.55);
+const NORMAL_060 = new THREE.Vector2(0.6, 0.6);
 const NORMAL_085 = new THREE.Vector2(0.85, 0.85);
 const NORMAL_115 = new THREE.Vector2(1.15, 1.15);
 const NORMAL_125 = new THREE.Vector2(1.25, 1.25);
@@ -70,7 +72,7 @@ function StylizedAirplane({ pos }: { pos: [number, number, number] }) {
           color="#f7f3ee"
           map={bodyTex.map}
           normalMap={bodyTex.normalMap}
-          normalScale={new THREE.Vector2(0.55, 0.55)}
+          normalScale={NORMAL_055}
           roughnessMap={bodyTex.roughnessMap}
           roughness={0.34}
           clearcoat={0.52}
@@ -137,7 +139,7 @@ function StylizedAirplane({ pos }: { pos: [number, number, number] }) {
           color="#f7f3ee"
           map={bodyTex.map}
           normalMap={bodyTex.normalMap}
-          normalScale={new THREE.Vector2(0.45, 0.45)}
+          normalScale={NORMAL_045}
           roughnessMap={bodyTex.roughnessMap}
           roughness={0.34}
           clearcoat={0.52}
@@ -206,7 +208,7 @@ function StylizedAirplane({ pos }: { pos: [number, number, number] }) {
             color="#c8cdd6"
             map={metalTex.map}
             normalMap={metalTex.normalMap}
-            normalScale={new THREE.Vector2(0.6, 0.6)}
+            normalScale={NORMAL_060}
             roughnessMap={metalTex.roughnessMap}
             roughness={0.24}
             metalness={0.82}
@@ -225,7 +227,7 @@ function StylizedAirplane({ pos }: { pos: [number, number, number] }) {
             color="#c8cdd6"
             map={metalTex.map}
             normalMap={metalTex.normalMap}
-            normalScale={new THREE.Vector2(0.6, 0.6)}
+            normalScale={NORMAL_060}
             roughnessMap={metalTex.roughnessMap}
             roughness={0.24}
             metalness={0.82}

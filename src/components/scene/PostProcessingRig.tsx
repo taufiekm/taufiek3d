@@ -62,10 +62,12 @@ export function PostProcessingRig() {
           <ToneMapping mode={ToneMappingMode.AGX} />
         </EffectComposer>
       ) : (
-        <EffectComposer multisampling={4} stencilBuffer={false}>
+        <EffectComposer multisampling={0} stencilBuffer={false}>
           {/* Sculptural contact Ambient Occlusion anchoring rocks, hangar & rover */}
           <N8AO
             halfRes
+            aoSamples={6}
+            denoiseSamples={4}
             aoRadius={1.35}
             intensity={2.1}
             distanceFalloff={0.65}
