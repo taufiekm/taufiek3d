@@ -4,8 +4,8 @@ import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { getIslandRadiusAtAngle, getTerrainHeight, ISLAND_SCALE } from '../../utils/terrain';
 import {
-  getRockTextures,
-  getSandTextures,
+  getRammedEarthRockTextures,
+  getRammedEarthTextures,
   getStoneBrickTextures,
 } from '../../utils/proceduralTextures';
 import { ZONES } from '../../data/portfolioData';
@@ -49,30 +49,30 @@ const ROCK_CLUSTERS: RockClusterSpec[] = [
 ];
 
 const PEBBLES: { x: number; z: number; s: number; c: string }[] = [
-  { x: -4.2 * ISLAND_SCALE, z: 19.2 * ISLAND_SCALE, s: 0.54, c: '#d89c7e' },
-  { x: -5.6 * ISLAND_SCALE, z: 17.4 * ISLAND_SCALE, s: 0.36, c: '#b8a49c' },
-  { x: 4.5 * ISLAND_SCALE, z: 18.8 * ISLAND_SCALE, s: 0.58, c: '#e2ad8c' },
-  { x: 6.1 * ISLAND_SCALE, z: 16.2 * ISLAND_SCALE, s: 0.4, c: '#c48a72' },
-  { x: -7.8 * ISLAND_SCALE, z: 10.6 * ISLAND_SCALE, s: 0.48, c: '#d89c7e' },
-  { x: 7.4 * ISLAND_SCALE, z: 11.4 * ISLAND_SCALE, s: 0.52, c: '#b8a49c' },
-  { x: -8.6 * ISLAND_SCALE, z: 4.2 * ISLAND_SCALE, s: 0.44, c: '#e2ad8c' },
-  { x: 8.8 * ISLAND_SCALE, z: 0.8 * ISLAND_SCALE, s: 0.4, c: '#c48a72' },
-  { x: -4.8 * ISLAND_SCALE, z: 13.8 * ISLAND_SCALE, s: 0.35, c: '#b8a49c' },
-  { x: 4.1 * ISLAND_SCALE, z: 12.6 * ISLAND_SCALE, s: 0.34, c: '#d89c7e' },
-  { x: -11.4 * ISLAND_SCALE, z: 9.8 * ISLAND_SCALE, s: 0.48, c: '#c48a72' },
-  { x: 11.2 * ISLAND_SCALE, z: 9.5 * ISLAND_SCALE, s: 0.56, c: '#d89c7e' },
-  { x: -19.2 * ISLAND_SCALE, z: 10.2 * ISLAND_SCALE, s: 0.52, c: '#c48a72' },
-  { x: 19.4 * ISLAND_SCALE, z: 8.2 * ISLAND_SCALE, s: 0.44, c: '#b8a49c' },
-  { x: -16.8 * ISLAND_SCALE, z: -4.2 * ISLAND_SCALE, s: 0.48, c: '#e2ad8c' },
-  { x: 12.6 * ISLAND_SCALE, z: -5.4 * ISLAND_SCALE, s: 0.5, c: '#c48a72' },
-  { x: -5.8 * ISLAND_SCALE, z: -13.6 * ISLAND_SCALE, s: 0.42, c: '#d89c7e' },
-  { x: 8.2 * ISLAND_SCALE, z: -14.2 * ISLAND_SCALE, s: 0.38, c: '#b8a49c' },
-  { x: -2.4 * ISLAND_SCALE, z: 1.5 * ISLAND_SCALE, s: 0.34, c: '#d89c7e' },
-  { x: 1.1 * ISLAND_SCALE, z: 1.6 * ISLAND_SCALE, s: 0.36, c: '#c48a72' },
-  { x: -7.5 * ISLAND_SCALE, z: 15.2 * ISLAND_SCALE, s: 0.4, c: '#e2ad8c' },
-  { x: 8.2 * ISLAND_SCALE, z: 15.8 * ISLAND_SCALE, s: 0.44, c: '#b8a49c' },
-  { x: -14.5 * ISLAND_SCALE, z: -0.5 * ISLAND_SCALE, s: 0.38, c: '#d89c7e' },
-  { x: 14.8 * ISLAND_SCALE, z: -1.8 * ISLAND_SCALE, s: 0.42, c: '#c48a72' },
+  { x: -4.2 * ISLAND_SCALE, z: 19.2 * ISLAND_SCALE, s: 0.54, c: '#f5cbb2' },
+  { x: -5.6 * ISLAND_SCALE, z: 17.4 * ISLAND_SCALE, s: 0.36, c: '#e2d4cc' },
+  { x: 4.5 * ISLAND_SCALE, z: 18.8 * ISLAND_SCALE, s: 0.58, c: '#fce0c8' },
+  { x: 6.1 * ISLAND_SCALE, z: 16.2 * ISLAND_SCALE, s: 0.4, c: '#ebc0a8' },
+  { x: -7.8 * ISLAND_SCALE, z: 10.6 * ISLAND_SCALE, s: 0.48, c: '#f5cbb2' },
+  { x: 7.4 * ISLAND_SCALE, z: 11.4 * ISLAND_SCALE, s: 0.52, c: '#e2d4cc' },
+  { x: -8.6 * ISLAND_SCALE, z: 4.2 * ISLAND_SCALE, s: 0.44, c: '#fce0c8' },
+  { x: 8.8 * ISLAND_SCALE, z: 0.8 * ISLAND_SCALE, s: 0.4, c: '#ebc0a8' },
+  { x: -4.8 * ISLAND_SCALE, z: 13.8 * ISLAND_SCALE, s: 0.35, c: '#e2d4cc' },
+  { x: 4.1 * ISLAND_SCALE, z: 12.6 * ISLAND_SCALE, s: 0.34, c: '#f5cbb2' },
+  { x: -11.4 * ISLAND_SCALE, z: 9.8 * ISLAND_SCALE, s: 0.48, c: '#ebc0a8' },
+  { x: 11.2 * ISLAND_SCALE, z: 9.5 * ISLAND_SCALE, s: 0.56, c: '#f5cbb2' },
+  { x: -19.2 * ISLAND_SCALE, z: 10.2 * ISLAND_SCALE, s: 0.52, c: '#ebc0a8' },
+  { x: 19.4 * ISLAND_SCALE, z: 8.2 * ISLAND_SCALE, s: 0.44, c: '#e2d4cc' },
+  { x: -16.8 * ISLAND_SCALE, z: -4.2 * ISLAND_SCALE, s: 0.48, c: '#fce0c8' },
+  { x: 12.6 * ISLAND_SCALE, z: -5.4 * ISLAND_SCALE, s: 0.5, c: '#ebc0a8' },
+  { x: -5.8 * ISLAND_SCALE, z: -13.6 * ISLAND_SCALE, s: 0.42, c: '#f5cbb2' },
+  { x: 8.2 * ISLAND_SCALE, z: -14.2 * ISLAND_SCALE, s: 0.38, c: '#e2d4cc' },
+  { x: -2.4 * ISLAND_SCALE, z: 1.5 * ISLAND_SCALE, s: 0.34, c: '#f5cbb2' },
+  { x: 1.1 * ISLAND_SCALE, z: 1.6 * ISLAND_SCALE, s: 0.36, c: '#ebc0a8' },
+  { x: -7.5 * ISLAND_SCALE, z: 15.2 * ISLAND_SCALE, s: 0.4, c: '#fce0c8' },
+  { x: 8.2 * ISLAND_SCALE, z: 15.8 * ISLAND_SCALE, s: 0.44, c: '#e2d4cc' },
+  { x: -14.5 * ISLAND_SCALE, z: -0.5 * ISLAND_SCALE, s: 0.38, c: '#f5cbb2' },
+  { x: 14.8 * ISLAND_SCALE, z: -1.8 * ISLAND_SCALE, s: 0.42, c: '#ebc0a8' },
 ];
 
 // Create a sculpted golden glowing ribbon geometry that hugs the terrain height
@@ -192,13 +192,14 @@ function getChiseledBoulderGeo(): THREE.BufferGeometry {
   const pos = geo.attributes.position;
 
   const planes: { n: THREE.Vector3; d: number }[] = [
-    { n: new THREE.Vector3(0.18, 0.96, 0.2).normalize(), d: 0.62 },
-    { n: new THREE.Vector3(-0.78, 0.56, 0.26).normalize(), d: 0.72 },
-    { n: new THREE.Vector3(0.84, 0.35, -0.42).normalize(), d: 0.74 },
-    { n: new THREE.Vector3(0.12, 0.28, 0.95).normalize(), d: 0.76 },
-    { n: new THREE.Vector3(-0.45, 0.22, -0.86).normalize(), d: 0.73 },
-    { n: new THREE.Vector3(0.58, -0.62, 0.52).normalize(), d: 0.7 },
-    { n: new THREE.Vector3(-0.15, -0.96, -0.22).normalize(), d: 0.58 },
+    { n: new THREE.Vector3(0.18, 0.96, 0.2).normalize(), d: 0.58 },
+    { n: new THREE.Vector3(-0.78, 0.56, 0.26).normalize(), d: 0.67 },
+    { n: new THREE.Vector3(0.84, 0.35, -0.42).normalize(), d: 0.69 },
+    { n: new THREE.Vector3(0.12, 0.28, 0.95).normalize(), d: 0.72 },
+    { n: new THREE.Vector3(-0.45, 0.22, -0.86).normalize(), d: 0.68 },
+    { n: new THREE.Vector3(0.58, -0.62, 0.52).normalize(), d: 0.68 },
+    { n: new THREE.Vector3(-0.15, -0.96, -0.22).normalize(), d: 0.56 },
+    { n: new THREE.Vector3(-0.55, 0.72, -0.42).normalize(), d: 0.69 },
   ];
 
   const v = new THREE.Vector3();
@@ -207,12 +208,18 @@ function getChiseledBoulderGeo(): THREE.BufferGeometry {
     for (const pl of planes) {
       const dot = v.dot(pl.n);
       if (dot > pl.d) {
-        v.addScaledVector(pl.n, -(dot - pl.d) * 0.78);
+        v.addScaledVector(pl.n, -(dot - pl.d) * 0.88);
       }
     }
+    // Carved diagonal rock split seam for bold faceted silhouette
+    const splitDist = Math.abs(v.x * 0.68 + v.z * 0.52 - v.y * 0.35 - 0.12);
+    if (splitDist < 0.12) {
+      const notch = (1 - splitDist / 0.12);
+      v.multiplyScalar(1 - notch * notch * 0.14);
+    }
     const chip =
-      Math.sin(v.x * 5.2 + v.z * 3.7) * 0.025 +
-      Math.cos(v.y * 6.4 - v.x * 4.1) * 0.02;
+      Math.sin(v.x * 5.6 + v.z * 3.9) * 0.032 +
+      Math.cos(v.y * 6.8 - v.x * 4.4) * 0.024;
     v.multiplyScalar(1 + chip);
     pos.setXYZ(i, v.x, v.y, v.z);
   }
@@ -220,9 +227,9 @@ function getChiseledBoulderGeo(): THREE.BufferGeometry {
 
   const norm = geo.attributes.normal;
   const colors: number[] = [];
-  const topDust = new THREE.Color('#fff3e6');
-  const midStone = new THREE.Color('#edd6c4');
-  const botShadow = new THREE.Color('#ba9282');
+  const topDust = new THREE.Color('#ffffff');
+  const midStone = new THREE.Color('#faf0e8');
+  const botShadow = new THREE.Color('#c7a496');
   const tmp = new THREE.Color();
 
   for (let i = 0; i < norm.count; i++) {
@@ -241,47 +248,112 @@ function getChiseledBoulderGeo(): THREE.BufferGeometry {
   return cachedBoulderGeo;
 }
 
-// Stratified angular canyon mesa geometry with stepped horizontal ledges & top sand-dust shading
+// Stratified angular canyon mesa geometry with deep stepped ledges, erosion clefts & crevice AO colors
 let cachedMesaGeo: THREE.BufferGeometry | null = null;
 function getStratifiedMesaGeo(): THREE.BufferGeometry {
   if (cachedMesaGeo) return cachedMesaGeo;
-  const geo = new THREE.DodecahedronGeometry(1, 2);
+  const geo = new THREE.DodecahedronGeometry(1, 3);
   const pos = geo.attributes.position;
+  const indentAmounts = new Float32Array(pos.count);
+  const cleftAngles = [0.65, 2.75, -1.65];
+
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
     const ang = Math.atan2(z, x);
-    // Gentle stepped horizontal sedimentary shelves + subtle angular facets
-    const shelf = Math.sin(y * 9.0) * 0.045 + Math.sin(y * 18.0 + 0.5) * 0.016;
-    const facet = Math.cos(ang * 5.0 + 0.4) * 0.045 + Math.sin(ang * 3.0 - 0.9) * 0.035;
-    const flatY = y > 0.62 ? 0.62 + (y - 0.62) * 0.28 : y < -0.66 ? -0.66 + (y + 0.66) * 0.38 : y;
-    const radialScale = 1 + shelf + facet;
+
+    // Deeper stepped horizontal sedimentary canyon shelves
+    const shelf = Math.sin(y * 8.5) * 0.085 + Math.sin(y * 17.5 + 0.6) * 0.028;
+    const facet = Math.cos(ang * 5.0 + 0.4) * 0.062 + Math.sin(ang * 3.0 - 0.9) * 0.044;
+
+    // 3 vertical erosion clefts / gullies carved into cliff face
+    let cleft = 0;
+    for (const ca of cleftAngles) {
+      const diff = Math.abs(Math.atan2(Math.sin(ang - ca), Math.cos(ang - ca)));
+      if (diff < 0.28) {
+        const g = 1 - diff / 0.28;
+        cleft = Math.max(cleft, g * g * (0.65 + 0.35 * Math.cos(y * 3.2)));
+      }
+    }
+
+    const flatY = y > 0.60 ? 0.60 + (y - 0.60) * 0.26 : y < -0.64 ? -0.64 + (y + 0.64) * 0.34 : y;
+    const radialScale = 1 + shelf + facet - cleft * 0.16;
     pos.setXYZ(i, x * radialScale, flatY, z * radialScale);
+    indentAmounts[i] = Math.max(0, -shelf / 0.11) * 0.55 + cleft * 0.65;
   }
   geo.computeVertexNormals();
 
   const norm = geo.attributes.normal;
   const colors: number[] = [];
-  const ledgeDust = new THREE.Color('#fff2e4');
-  const cliffRust = new THREE.Color('#ecd2be');
-  const undercut = new THREE.Color('#ba8e7c');
+  const ledgeDust = new THREE.Color('#ffffff');
+  const cliffRust = new THREE.Color('#faf0e8');
+  const undercut = new THREE.Color('#b08b7d');
   const tmp = new THREE.Color();
 
   for (let i = 0; i < norm.count; i++) {
     const ny = norm.getY(i);
     if (ny > 0.38) {
       tmp.copy(cliffRust).lerp(ledgeDust, Math.min(1, (ny - 0.38) / 0.52) * 0.9);
-    } else if (ny < -0.18) {
-      tmp.copy(cliffRust).lerp(undercut, Math.min(1, (-0.18 - ny) / 0.65) * 0.8);
+    } else if (ny < -0.15) {
+      tmp.copy(cliffRust).lerp(undercut, Math.min(1, (-0.15 - ny) / 0.62) * 0.85);
     } else {
       tmp.copy(cliffRust);
+    }
+    const creaseAO = Math.min(0.85, indentAmounts[i]);
+    if (creaseAO > 0.02) {
+      tmp.lerp(undercut, creaseAO * 0.68);
     }
     colors.push(tmp.r, tmp.g, tmp.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   cachedMesaGeo = geo;
   return cachedMesaGeo;
+}
+
+// Flattened chiseled sandstone slab geometry for half-buried cracked rock outcrops
+let cachedRockSlabGeo: THREE.BufferGeometry | null = null;
+function getRockSlabGeo(): THREE.BufferGeometry {
+  if (cachedRockSlabGeo) return cachedRockSlabGeo;
+  const geo = new THREE.IcosahedronGeometry(1, 2);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  const planes: { n: THREE.Vector3; d: number }[] = [
+    { n: new THREE.Vector3(0.05, 0.99, 0.04).normalize(), d: 0.24 },
+    { n: new THREE.Vector3(-0.04, -0.99, -0.05).normalize(), d: 0.26 },
+    { n: new THREE.Vector3(0.86, 0.34, 0.38).normalize(), d: 0.72 },
+    { n: new THREE.Vector3(-0.78, 0.26, 0.56).normalize(), d: 0.7 },
+    { n: new THREE.Vector3(0.22, 0.2, -0.95).normalize(), d: 0.74 },
+  ];
+  for (let i = 0; i < pos.count; i++) {
+    v.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+    v.y *= 0.42;
+    for (const pl of planes) {
+      const dot = v.dot(pl.n);
+      if (dot > pl.d) v.addScaledVector(pl.n, -(dot - pl.d) * 0.9);
+    }
+    const chip = Math.sin(v.x * 6.4 + v.z * 5.2) * 0.04 + Math.cos(v.z * 7.8 - v.x * 4.3) * 0.03;
+    v.x *= 1 + chip;
+    v.z *= 1 + chip;
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  const norm = geo.attributes.normal;
+  const colors: number[] = [];
+  const topCol = new THREE.Color('#fff4ea');
+  const sideCol = new THREE.Color('#ebd5c4');
+  const botCol = new THREE.Color('#b69284');
+  const tmp = new THREE.Color();
+  for (let i = 0; i < norm.count; i++) {
+    const ny = norm.getY(i);
+    if (ny > 0.35) tmp.copy(sideCol).lerp(topCol, Math.min(1, (ny - 0.35) / 0.55));
+    else if (ny < -0.1) tmp.copy(sideCol).lerp(botCol, Math.min(1, (-0.1 - ny) / 0.65));
+    else tmp.copy(sideCol);
+    colors.push(tmp.r, tmp.g, tmp.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  cachedRockSlabGeo = geo;
+  return cachedRockSlabGeo;
 }
 
 function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockClusterSpec) {
@@ -291,10 +363,10 @@ function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockCluster
   const hz = getTerrainHeight(pos[0], pos[2] + 0.9) - getTerrainHeight(pos[0], pos[2] - 0.9);
   const tiltZ = -Math.atan2(hx, 1.8);
   const tiltX = Math.atan2(hz, 1.8);
-  const tierColors = ['#df9474', '#e59e7d', '#eab08e', '#dc8e6f', '#d68669'];
+  const tierColors = ['#ffd4bd', '#ffe0cc', '#ffe9d6', '#fccbb2', '#f7c1a8'];
   const mesaGeo = useMemo(() => getStratifiedMesaGeo(), []);
-  const rockTex = useMemo(() => getRockTextures(), []);
-  const sandTex = useMemo(() => getSandTextures(), []);
+  const rockTex = useMemo(() => getRammedEarthRockTextures(), []);
+  const groundTex = useMemo(() => getRammedEarthTextures(), []);
 
   const tiers = useMemo(() => {
     const arr = [];
@@ -333,11 +405,13 @@ function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockCluster
           receiveShadow
         >
           <meshStandardMaterial
-            color="#df9e7b"
-            map={sandTex.map}
-            normalMap={sandTex.normalMap}
-            normalScale={new THREE.Vector2(0.55, 0.55)}
-            roughnessMap={sandTex.roughnessMap}
+            color="#faeee5"
+            map={groundTex.map}
+            normalMap={groundTex.normalMap}
+            normalScale={new THREE.Vector2(0.6, 0.6)}
+            roughnessMap={groundTex.roughnessMap}
+            aoMap={groundTex.aoMap}
+            aoMapIntensity={0.45}
             roughness={0.92}
             metalness={0}
           />
@@ -359,9 +433,11 @@ function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockCluster
               color={tier.color}
               map={rockTex.map}
               normalMap={rockTex.normalMap}
-              normalScale={new THREE.Vector2(0.68, 0.68)}
+              normalScale={new THREE.Vector2(1.55, 1.55)}
               roughnessMap={rockTex.roughnessMap}
-              roughness={0.88}
+              aoMap={rockTex.aoMap}
+              aoMapIntensity={0.88}
+              roughness={0.9}
               metalness={0.02}
               envMapIntensity={0.68}
             />
@@ -371,9 +447,11 @@ function LayeredMesa({ pos, scale, layers = 4, seed, lavenderBase }: RockCluster
               color={tier.color}
               map={rockTex.map}
               normalMap={rockTex.normalMap}
-              normalScale={new THREE.Vector2(0.68, 0.68)}
+              normalScale={new THREE.Vector2(1.55, 1.55)}
               roughnessMap={rockTex.roughnessMap}
-              roughness={0.88}
+              aoMap={rockTex.aoMap}
+              aoMapIntensity={0.88}
+              roughness={0.9}
               metalness={0.02}
               sheen={0.16}
               sheenRoughness={0.88}
@@ -425,7 +503,7 @@ function pointToSegDist(px: number, pz: number, ax: number, az: number, bx: numb
 function TalusPebbleScatter() {
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
   const boulderGeo = useMemo(() => getChiseledBoulderGeo(), []);
-  const rockTex = useMemo(() => getRockTextures(), []);
+  const rockTex = useMemo(() => getRammedEarthRockTextures(), []);
   const count = useMemo(() => (isMobileDevice() ? 85 : 165), []);
 
   const items = useMemo(() => {
@@ -492,10 +570,10 @@ function TalusPebbleScatter() {
     if (!mesh) return;
     const dummy = new THREE.Object3D();
     const palette = [
-      new THREE.Color('#b6a69e'),
-      new THREE.Color('#c9886e'),
-      new THREE.Color('#daa082'),
-      new THREE.Color('#e6ba9a'),
+      new THREE.Color('#dcd2cc'),
+      new THREE.Color('#ebc0aa'),
+      new THREE.Color('#f5d2be'),
+      new THREE.Color('#fce2ce'),
     ];
     for (let i = 0; i < count; i++) {
       const it = items[i];
@@ -526,7 +604,120 @@ function TalusPebbleScatter() {
         vertexColors
         map={rockTex.map}
         normalMap={rockTex.normalMap}
-        normalScale={new THREE.Vector2(0.5, 0.5)}
+        normalScale={new THREE.Vector2(1.3, 1.3)}
+        roughnessMap={rockTex.roughnessMap}
+        aoMap={rockTex.aoMap}
+        aoMapIntensity={0.78}
+        roughness={0.92}
+      />
+    </instancedMesh>
+  );
+}
+
+// Half-buried flat sedimentary cracked rock slab outcrops breaking up open ground planes
+function CrackedGroundOutcrops() {
+  const meshRef = useRef<THREE.InstancedMesh | null>(null);
+  const slabGeo = useMemo(() => getRockSlabGeo(), []);
+  const rockTex = useMemo(() => getRammedEarthRockTextures(), []);
+  const count = useMemo(() => (isMobileDevice() ? 20 : 36), []);
+
+  const items = useMemo(() => {
+    let seed = 4427;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    const isClear = (x: number, z: number, radius: number) => {
+      const ang = Math.atan2(z, x);
+      const maxR = getIslandRadiusAtAngle(ang) - 3.6 * ISLAND_SCALE;
+      if (Math.hypot(x, z) > maxR) return false;
+      for (const zone of ZONES) {
+        const cr = (ZONE_CLEAR_RADII[zone.id] ?? 6.5) + radius * 0.7;
+        if (Math.hypot(x - zone.position[0], z - zone.position[2]) < cr) return false;
+      }
+      for (const [[ax, az], [bx, bz]] of TRAIL_EXCLUSION_SEGMENTS) {
+        if (pointToSegDist(x, z, ax, az, bx, bz) < 2.6 + radius * 0.8) return false;
+      }
+      for (const c of MOON_CRATERS) {
+        if (Math.hypot(x - c.x, z - c.z) < c.r * 1.65 + radius) return false;
+      }
+      return true;
+    };
+
+    const list: { x: number; y: number; z: number; sx: number; sy: number; sz: number; rx: number; ry: number; rz: number; ci: number }[] = [];
+    let attempts = 0;
+    while (list.length < count && attempts < count * 28) {
+      attempts++;
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * (getIslandRadiusAtAngle(a) - 4.0 * ISLAND_SCALE);
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      const base = 0.85 + rand() * 0.95;
+      if (!isClear(x, z, base * 1.15)) continue;
+      const hx = getTerrainHeight(x + 0.8, z) - getTerrainHeight(x - 0.8, z);
+      const hz = getTerrainHeight(x, z + 0.8) - getTerrainHeight(x, z - 0.8);
+      const tiltZ = -Math.atan2(hx, 1.6);
+      const tiltX = Math.atan2(hz, 1.6);
+      list.push({
+        x,
+        y: getTerrainHeight(x, z) + 0.03 + rand() * 0.05,
+        z,
+        sx: base * (0.95 + rand() * 0.65),
+        sy: 0.42 + rand() * 0.36,
+        sz: base * (0.78 + rand() * 0.55),
+        rx: tiltX + (rand() - 0.5) * 0.06,
+        ry: rand() * Math.PI * 2,
+        rz: tiltZ + (rand() - 0.5) * 0.06,
+        ci: Math.floor(rand() * 4),
+      });
+    }
+    return list;
+  }, [count]);
+
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    const palette = [
+      new THREE.Color('#eed8ca'),
+      new THREE.Color('#f7dfcc'),
+      new THREE.Color('#e6cfc2'),
+      new THREE.Color('#f2cfb8'),
+    ];
+    for (let i = 0; i < count; i++) {
+      const it = items[i];
+      if (!it) {
+        dummy.position.set(0, -100, 0);
+        dummy.scale.setScalar(0);
+      } else {
+        dummy.position.set(it.x, it.y, it.z);
+        dummy.rotation.set(it.rx, it.ry, it.rz);
+        dummy.scale.set(it.sx, it.sy, it.sz);
+        mesh.setColorAt(i, palette[it.ci]);
+      }
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [count, items]);
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[slabGeo, undefined, count]}
+      castShadow
+      receiveShadow
+    >
+      <meshStandardMaterial
+        vertexColors
+        map={rockTex.map}
+        normalMap={rockTex.normalMap}
+        normalScale={new THREE.Vector2(1.3, 1.3)}
+        roughnessMap={rockTex.roughnessMap}
+        aoMap={rockTex.aoMap}
+        aoMapIntensity={0.78}
         roughness={0.92}
       />
     </instancedMesh>
@@ -634,10 +825,11 @@ function getMoonCraterGeo(): THREE.BufferGeometry {
   ];
   const geo = new THREE.LatheGeometry(profile, 32);
   const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
   const colors: number[] = [];
-  const innerDark = new THREE.Color('#9c634f');
-  const sunlitLip = new THREE.Color('#f2c39d');
-  const outerBlend = new THREE.Color('#e2a37f');
+  const innerDark = new THREE.Color('#b58c7e');
+  const sunlitLip = new THREE.Color('#fff6ee');
+  const outerBlend = new THREE.Color('#faeee5');
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -654,8 +846,9 @@ function getMoonCraterGeo(): THREE.BufferGeometry {
       y += Math.sin(ang * 4 + 0.9) * 0.032 + Math.cos(ang * 6) * 0.018;
     }
     pos.setXYZ(i, x, y, nz);
+    uv.setXY(i, x * 0.14, nz * 0.14);
 
-    // Blend vertex colors: dark dusty bowl -> sunlit raised lip -> outer terracotta
+    // Blend vertex colors: soft dusty bowl -> sunlit raised lip -> outer rammed earth
     if (rad < 0.72) {
       tmp.copy(innerDark).lerp(sunlitLip, Math.pow(rad / 0.72, 1.8) * 0.7);
     } else if (rad < 1.0) {
@@ -665,6 +858,7 @@ function getMoonCraterGeo(): THREE.BufferGeometry {
     }
     colors.push(tmp.r, tmp.g, tmp.b);
   }
+  uv.needsUpdate = true;
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   cachedCraterGeo = geo;
@@ -672,8 +866,8 @@ function getMoonCraterGeo(): THREE.BufferGeometry {
 }
 
 export function FloatingIsland() {
-  const sandTex = useMemo(() => getSandTextures(), []);
-  const rockTex = useMemo(() => getRockTextures(), []);
+  const groundTex = useMemo(() => getRammedEarthTextures(), []);
+  const rockTex = useMemo(() => getRammedEarthRockTextures(), []);
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
   const boulderGeo = useMemo(() => getChiseledBoulderGeo(), []);
   const craterGeo = useMemo(() => getMoonCraterGeo(), []);
@@ -716,8 +910,8 @@ export function FloatingIsland() {
 
   // Construct organic multi-ring top terrain + tapered rocky floating underside with clean UVs
   const { topGeometry, bottomGeometry } = useMemo(() => {
-    const radialSegs = 64;
-    const rings = 20;
+    const radialSegs = 96;
+    const rings = 34;
 
     // Top surface geometry
     const topPos: number[] = [0, getTerrainHeight(0, 0), 0];
@@ -725,10 +919,10 @@ export function FloatingIsland() {
     const topColors: number[] = [];
     const topIndices: number[] = [];
 
-    const peachColor = new THREE.Color('#ebae88');
-    const warmSand = new THREE.Color('#e09b75');
-    const ridgeCoral = new THREE.Color('#d28666');
-    const edgeDust = new THREE.Color('#b68378');
+    const peachColor = new THREE.Color('#fff6ee');
+    const warmSand = new THREE.Color('#f7e6d8');
+    const ridgeCoral = new THREE.Color('#edd2c0');
+    const edgeDust = new THREE.Color('#d8bfb4');
     const tmpColor = new THREE.Color();
 
     topColors.push(peachColor.r, peachColor.g, peachColor.b);
@@ -792,8 +986,8 @@ export function FloatingIsland() {
     const bUvs: number[] = [];
     const bColors: number[] = [];
     const bIndices: number[] = [];
-    const underTop = new THREE.Color('#c86c5a');
-    const underDeep = new THREE.Color('#6f4a6b');
+    const underTop = new THREE.Color('#eb9c86');
+    const underDeep = new THREE.Color('#9a7294');
 
     for (let r = 0; r <= bRings; r++) {
       const t = r / bRings;
@@ -952,17 +1146,19 @@ export function FloatingIsland() {
 
   return (
     <group>
-      {/* Main Martian sand terrain with soft wind-blown ripples & delicate dry cracks */}
+      {/* Main terrain with Poliigon Rammed Earth PBR maps & baked cracks */}
       <mesh geometry={topGeometry} receiveShadow castShadow>
         <meshStandardMaterial
           vertexColors
-          map={sandTex.map}
-          normalMap={sandTex.normalMap}
-          normalScale={new THREE.Vector2(0.62, 0.62)}
-          roughnessMap={sandTex.roughnessMap}
-          roughness={0.88}
+          map={groundTex.map}
+          normalMap={groundTex.normalMap}
+          normalScale={new THREE.Vector2(1.45, 1.45)}
+          roughnessMap={groundTex.roughnessMap}
+          aoMap={groundTex.aoMap}
+          aoMapIntensity={0.85}
+          roughness={0.9}
           metalness={0.02}
-          envMapIntensity={0.68}
+          envMapIntensity={0.62}
         />
       </mesh>
 
@@ -987,11 +1183,13 @@ export function FloatingIsland() {
           >
             <meshStandardMaterial
               vertexColors
-              map={sandTex.map}
-              normalMap={sandTex.normalMap}
-              normalScale={new THREE.Vector2(0.55, 0.55)}
-              roughnessMap={sandTex.roughnessMap}
-              roughness={0.9}
+              map={groundTex.map}
+              normalMap={groundTex.normalMap}
+              normalScale={new THREE.Vector2(1.2, 1.2)}
+              roughnessMap={groundTex.roughnessMap}
+              aoMap={groundTex.aoMap}
+              aoMapIntensity={0.8}
+              roughness={0.92}
             />
           </mesh>
         );
@@ -1003,8 +1201,10 @@ export function FloatingIsland() {
           vertexColors
           map={rockTex.map}
           normalMap={rockTex.normalMap}
-          normalScale={new THREE.Vector2(0.95, 0.95)}
+          normalScale={new THREE.Vector2(1.4, 1.4)}
           roughnessMap={rockTex.roughnessMap}
+          aoMap={rockTex.aoMap}
+          aoMapIntensity={0.8}
           roughness={0.94}
           metalness={0.02}
         />
@@ -1096,14 +1296,18 @@ export function FloatingIsland() {
             color={p.c}
             map={rockTex.map}
             normalMap={rockTex.normalMap}
-            normalScale={new THREE.Vector2(0.55, 0.55)}
-            roughness={0.9}
+            normalScale={new THREE.Vector2(1.3, 1.3)}
+            roughnessMap={rockTex.roughnessMap}
+            aoMap={rockTex.aoMap}
+            aoMapIntensity={0.78}
+            roughness={0.92}
           />
         </mesh>
       ))}
 
-      {/* Single-draw-call Martian talus pebble scatter around mesa bases & open sand */}
+      {/* Single-draw-call Martian talus pebble scatter & half-buried cracked rock slab outcrops */}
       <TalusPebbleScatter />
+      <CrackedGroundOutcrops />
 
       {/* Stylized miniature desert grass tufts along trails and rock edges */}
       {[

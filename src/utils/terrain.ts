@@ -28,10 +28,11 @@ export function getTerrainHeight(x: number, z: number): number {
   const nx = x / ISLAND_SCALE;
   const nz = z / ISLAND_SCALE;
 
-  // Subtle organic claymation ground ripple
+  // Multi-frequency natural desert swells (gentle slope so craters stay slit-free, flat on pads)
   const ripple =
-    Math.sin(nx * 0.14 + 0.3) * Math.cos(nz * 0.14 - 0.2) * 0.14 +
-    Math.sin((nx + nz) * 0.08) * 0.08;
+    Math.sin(nx * 0.22 + 0.3) * Math.cos(nz * 0.20 - 0.2) * 0.14 +
+    Math.sin((nx * 0.85 + nz * 0.65) * 0.16 + 1.1) * 0.065 +
+    Math.cos((nx * 0.7 - nz * 0.9) * 0.28 - 0.5) * 0.035;
 
   // Airfield plateau (upper-left)
   const airDist = Math.hypot((nx + 13.2) / 9.2, (nz + 10.8) / 7.8);

@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer, Sparkles, Stars } from '@react-three/drei';
 import * as THREE from 'three';
-import { getRockTextures } from '../../utils/proceduralTextures';
+import { getRammedEarthRockTextures } from '../../utils/proceduralTextures';
 import { isMobileDevice } from '../../utils/device';
 import { CosmicSpace } from './CosmicSpace';
 
@@ -41,23 +41,23 @@ interface AsteroidSpec {
 }
 
 const ASTEROIDS: AsteroidSpec[] = [
-  { pos: [-41, 4.2, 8], scale: [2.1, 1.5, 1.8], rot: [0.3, 0.6, 0.2], speed: 0.4, phase: 0.2, color: '#9c7d78' },
-  { pos: [-46, 1.5, -2], scale: [1.2, 0.95, 1.05], rot: [0.8, 0.2, 0.5], speed: 0.55, phase: 1.4, color: '#8f726e' },
-  { pos: [-37, 6.4, -18], scale: [2.5, 1.8, 2.1], rot: [0.2, 1.1, 0.3], speed: 0.32, phase: 2.1, color: '#a58478' },
-  { pos: [-27, 7.8, -37], scale: [1.6, 1.2, 1.45], rot: [0.5, 0.4, 0.9], speed: 0.45, phase: 3.1, color: '#967772' },
-  { pos: [40, 5.8, -22], scale: [2.6, 1.85, 2.1], rot: [0.4, 0.8, 0.1], speed: 0.35, phase: 0.9, color: '#a38075' },
-  { pos: [47, 2.2, -7], scale: [1.45, 1.1, 1.3], rot: [0.1, 0.5, 0.7], speed: 0.52, phase: 2.7, color: '#947670' },
-  { pos: [42, -2.2, 15], scale: [1.9, 1.45, 1.65], rot: [0.6, 0.2, 0.4], speed: 0.42, phase: 4.0, color: '#9d7c73' },
-  { pos: [34, -5.8, 28], scale: [1.25, 1.0, 1.15], rot: [0.3, 0.9, 0.2], speed: 0.6, phase: 5.1, color: '#8f706b' },
-  { pos: [-34, -4.8, 26], scale: [1.75, 1.25, 1.45], rot: [0.7, 0.3, 0.5], speed: 0.38, phase: 1.9, color: '#9b7b74' },
-  { pos: [-19, -7.2, 37], scale: [1.15, 0.9, 1.05], rot: [0.4, 1.2, 0.2], speed: 0.48, phase: 3.8, color: '#8e6f6c' },
-  { pos: [20, -6.8, 38], scale: [1.38, 1.1, 1.25], rot: [0.2, 0.6, 0.8], speed: 0.44, phase: 0.5, color: '#967872' },
-  { pos: [3, 10.2, -44], scale: [1.95, 1.45, 1.7], rot: [0.5, 0.1, 0.6], speed: 0.3, phase: 2.3, color: '#a07e74' },
+  { pos: [-41, 4.2, 8], scale: [2.1, 1.5, 1.8], rot: [0.3, 0.6, 0.2], speed: 0.4, phase: 0.2, color: '#dfcac2' },
+  { pos: [-46, 1.5, -2], scale: [1.2, 0.95, 1.05], rot: [0.8, 0.2, 0.5], speed: 0.55, phase: 1.4, color: '#d6bfb9' },
+  { pos: [-37, 6.4, -18], scale: [2.5, 1.8, 2.1], rot: [0.2, 1.1, 0.3], speed: 0.32, phase: 2.1, color: '#e5cbc0' },
+  { pos: [-27, 7.8, -37], scale: [1.6, 1.2, 1.45], rot: [0.5, 0.4, 0.9], speed: 0.45, phase: 3.1, color: '#dbc4bc' },
+  { pos: [40, 5.8, -22], scale: [2.6, 1.85, 2.1], rot: [0.4, 0.8, 0.1], speed: 0.35, phase: 0.9, color: '#e3c8bd' },
+  { pos: [47, 2.2, -7], scale: [1.45, 1.1, 1.3], rot: [0.1, 0.5, 0.7], speed: 0.52, phase: 2.7, color: '#d9c2bc' },
+  { pos: [42, -2.2, 15], scale: [1.9, 1.45, 1.65], rot: [0.6, 0.2, 0.4], speed: 0.42, phase: 4.0, color: '#e0c7be' },
+  { pos: [34, -5.8, 28], scale: [1.25, 1.0, 1.15], rot: [0.3, 0.9, 0.2], speed: 0.6, phase: 5.1, color: '#d5bdb8' },
+  { pos: [-34, -4.8, 26], scale: [1.75, 1.25, 1.45], rot: [0.7, 0.3, 0.5], speed: 0.38, phase: 1.9, color: '#dec6be' },
+  { pos: [-19, -7.2, 37], scale: [1.15, 0.9, 1.05], rot: [0.4, 1.2, 0.2], speed: 0.48, phase: 3.8, color: '#d4bdb8' },
+  { pos: [20, -6.8, 38], scale: [1.38, 1.1, 1.25], rot: [0.2, 0.6, 0.8], speed: 0.44, phase: 0.5, color: '#dbc4bc' },
+  { pos: [3, 10.2, -44], scale: [1.95, 1.45, 1.7], rot: [0.5, 0.1, 0.6], speed: 0.3, phase: 2.3, color: '#e2c8be' },
 ];
 
 export function LightingAndSky() {
   const isMobile = useMemo(() => isMobileDevice(), []);
-  const rockTex = useMemo(() => getRockTextures(), []);
+  const rockTex = useMemo(() => getRammedEarthRockTextures(), []);
   const auroraMat1 = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -262,9 +262,12 @@ export function LightingAndSky() {
           <meshStandardMaterial
             color={spec.color}
             map={rockTex.map}
-            bumpMap={rockTex.bumpMap}
-            bumpScale={0.28}
-            roughness={0.9}
+            normalMap={rockTex.normalMap}
+            normalScale={new THREE.Vector2(1.4, 1.4)}
+            roughnessMap={rockTex.roughnessMap}
+            aoMap={rockTex.aoMap}
+            aoMapIntensity={0.8}
+            roughness={0.92}
             metalness={0.02}
           />
         </mesh>

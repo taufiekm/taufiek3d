@@ -8,6 +8,55 @@ export interface ProceduralTextureSet {
   roughnessMap: THREE.CanvasTexture;
 }
 
+export interface GroundPbrTextureSet {
+  map: THREE.Texture;
+  normalMap: THREE.Texture;
+  roughnessMap: THREE.Texture;
+  aoMap: THREE.Texture;
+}
+
+let cachedRammedEarth: GroundPbrTextureSet | null = null;
+let cachedRammedEarthRock: GroundPbrTextureSet | null = null;
+
+function createRammedEarthSet(prefix: string, repeatX: number, repeatY: number): GroundPbrTextureSet {
+  const loader = new THREE.TextureLoader();
+  const base = `${import.meta.env.BASE_URL}textures/rammed-earth/`;
+  const aniso = isMobileDevice() ? 4 : 8;
+
+  const loadTex = (file: string, isColor: boolean) => {
+    const tex = loader.load(`${base}${prefix}${file}`);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = aniso;
+    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.channel = 0;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  return {
+    map: loadTex('basecolor.jpg', true),
+    normalMap: loadTex('normal.jpg', false),
+    roughnessMap: loadTex('roughness.jpg', false),
+    aoMap: loadTex('ao.jpg', false),
+  };
+}
+
+// Real Poliigon Rammed Earth PBR texture set with baked cracked hardpan fissures (1024px JPEGs)
+export function getRammedEarthTextures(): GroundPbrTextureSet {
+  if (cachedRammedEarth) return cachedRammedEarth;
+  cachedRammedEarth = createRammedEarthSet('', 2.6, 2.6);
+  return cachedRammedEarth;
+}
+
+// Fractured sandstone & sedimentary strata variant for mesas, boulders, outcrops, talus & asteroids
+export function getRammedEarthRockTextures(): GroundPbrTextureSet {
+  if (cachedRammedEarthRock) return cachedRammedEarthRock;
+  cachedRammedEarthRock = createRammedEarthSet('rock_', 1.6, 1.2);
+  return cachedRammedEarthRock;
+}
+
 // Convert a grayscale height canvas into a true tangent-space RGB Normal Map using a 3x3 Sobel operator
 function heightCanvasToNormalTexture(
   heightCanvas: HTMLCanvasElement,
