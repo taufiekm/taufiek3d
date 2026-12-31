@@ -7,6 +7,7 @@ import { isMobileDevice } from '../../utils/device';
 import { LightingAndSky } from './LightingAndSky';
 import { FloatingIsland } from './FloatingIsland';
 import { UfoRover } from './UfoRover';
+import { RoamingNpcs } from './RoamingNpcs';
 import { CameraRig } from './CameraRig';
 import { PostProcessingRig } from './PostProcessingRig';
 import { LandingPadZone } from './zones/LandingPadZone';
@@ -91,6 +92,9 @@ export function PortfolioCanvas() {
 
         {/* Hero Mini UFO Rover + Character */}
         <UfoRover roverRef={roverRef} />
+
+        {/* Playful Rigged Roaming NPCs (runs & occasionally flies between zones) */}
+        <RoamingNpcs roverRef={roverRef} />
 
         {/* Smooth Damped Arrival / Follow / Showcase Camera */}
         <CameraRig roverRef={roverRef} />
