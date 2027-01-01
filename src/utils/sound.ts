@@ -373,29 +373,6 @@ export function playArrivalChime(muted: boolean) {
   });
 }
 
-// Celebratory 4-note sparkle when unlocking a project in the Journey Journal
-export function playJournalUnlock(muted: boolean) {
-  if (muted || !isTabVisible()) return;
-  const ctx = getAudioContext(false);
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const notes = [523.25, 659.25, 783.99, 1174.66];
-  notes.forEach((freq, idx) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = idx === 3 ? 'sine' : 'triangle';
-    const start = now + idx * 0.075;
-    osc.frequency.setValueAtTime(freq, start);
-    gain.gain.setValueAtTime(0.001, start);
-    gain.gain.linearRampToValueAtTime(idx === 3 ? 0.042 : 0.032, start + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.62);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.65);
-  });
-}
-
 // Soft upward/downward warm swells for modal/drawer open & close
 export function playModalOpen(muted: boolean) {
   if (muted || !isTabVisible()) return;

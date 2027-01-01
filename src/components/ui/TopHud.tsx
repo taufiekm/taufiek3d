@@ -1,4 +1,4 @@
-import { BookOpen, Layers, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Layers, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import {
   playArrivalChime,
@@ -10,9 +10,6 @@ import {
 export function TopHud() {
   const mode = usePortfolioStore((s) => s.mode);
   const setMode = usePortfolioStore((s) => s.setMode);
-  const exploredCount = usePortfolioStore((s) => s.exploredProjects.length);
-  const toggleJournal = usePortfolioStore((s) => s.toggleJournal);
-  const journalOpen = usePortfolioStore((s) => s.journalOpen);
   const audioMuted = usePortfolioStore((s) => s.audioMuted);
   const toggleAudio = usePortfolioStore((s) => s.toggleAudio);
   const highQuality = usePortfolioStore((s) => s.highQuality);
@@ -59,25 +56,8 @@ export function TopHud() {
         </div>
       </div>
 
-      {/* Right: Journal, High FX, Audio */}
+      {/* Right: High FX, Audio */}
       <div className="pointer-events-auto flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            playSoftClick(audioMuted);
-            toggleJournal();
-          }}
-          className={`glass-pill flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition-all hover:border-amber-200/50 ${
-            journalOpen ? 'border-amber-200/60 bg-amber-300/20 text-amber-100' : 'text-amber-50/90'
-          }`}
-        >
-          <BookOpen className="h-3.5 w-3.5 text-amber-200" />
-          <span className="hidden sm:inline">Journal</span>
-          <span className="rounded-full bg-amber-200/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-100">
-            {exploredCount}/3
-          </span>
-        </button>
-
         {mode === '3d' && (
           <button
             type="button"

@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Compass, FileText, Mail, MapPin, Play, Sparkles, Wrench } from 'lucide-react';
+import { ArrowRight, Compass, FileText, Mail, MapPin, Play, Sparkles, Wrench } from 'lucide-react';
 import {
   CONNECTING_DOTS,
   DESIGNER_PROFILE,
@@ -14,7 +14,6 @@ const ORDER: ProjectId[] = ['trading', 'booking', 'pilot'];
 export function DirectPortfolioView() {
   const mode = usePortfolioStore((s) => s.mode);
   const setMode = usePortfolioStore((s) => s.setMode);
-  const exploredProjects = usePortfolioStore((s) => s.exploredProjects);
   const openZoneOverlay = usePortfolioStore((s) => s.openZoneOverlay);
   const openCaseStudy = usePortfolioStore((s) => s.openCaseStudy);
   const webglFailed = usePortfolioStore((s) => s.webglFailed);
@@ -82,13 +81,11 @@ export function DirectPortfolioView() {
                 Each project includes a quick simulated UX demo and an honest full case study drawer.
               </p>
             </div>
-            <span className="text-xs text-amber-200">{exploredProjects.length}/3 explored</span>
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
             {ORDER.map((id) => {
               const p = PROJECTS[id];
-              const explored = exploredProjects.includes(id);
               return (
                 <article
                   key={id}
@@ -102,11 +99,6 @@ export function DirectPortfolioView() {
                       >
                         {p.number} · {p.zoneName}
                       </span>
-                      {explored && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300">
-                          <CheckCircle2 className="h-3 w-3" /> Explored
-                        </span>
-                      )}
                     </div>
                     <h3 className="mt-3 font-display text-xl font-bold text-amber-50">{p.title}</h3>
                     <p className="text-[11px] font-medium text-amber-100/75">{p.productName}</p>

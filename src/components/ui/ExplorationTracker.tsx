@@ -9,7 +9,7 @@ export function ExplorationTracker() {
   const visits = useVisits();
   const done = visits.length === ZONES.length;
   const visible = usePortfolioStore(s => s.hasStarted && s.mode === '3d' &&
-    !s.journalOpen && s.openOverlay === 'none' && !s.miniMapOpen && !s.webglFailed);
+    s.openOverlay === 'none' && !s.miniMapOpen && !s.webglFailed);
   const active = usePortfolioStore(s => s.activeZone);
   const target = usePortfolioStore(s => s.targetZone);
   const [expanded, setExpanded] = useState(() => !done && innerWidth >= 768 && innerHeight >= 560);

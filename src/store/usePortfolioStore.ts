@@ -1,7 +1,6 @@
 import { visit } from './useVisits';
 import { create } from 'zustand';
 import { ZONE_BY_ID, type ProjectId, type ZoneId } from '../data/portfolioData';
-import { playJournalUnlock } from '../utils/sound';
 
 export type OverlayType = 'none' | ProjectId | 'observatory' | 'studio';
 
@@ -13,8 +12,6 @@ interface PortfolioState {
   targetZone: ZoneId | null;
   openOverlay: OverlayType;
   caseStudyProject: ProjectId | null;
-  exploredProjects: ProjectId[];
-  journalOpen: boolean;
   miniMapOpen: boolean;
   audioMuted: boolean;
   highQuality: boolean;
@@ -33,8 +30,6 @@ interface PortfolioState {
   openZoneOverlay: (overlay: OverlayType) => void;
   closeOverlays: () => void;
   openCaseStudy: (project: ProjectId | null) => void;
-  markExplored: (project: ProjectId) => void;
-  toggleJournal: (force?: boolean) => void;
   toggleMiniMap: (force?: boolean) => void;
   toggleAudio: () => void;
   toggleHighQuality: () => void;
@@ -53,8 +48,6 @@ export const usePortfolioStore = create<PortfolioState>((set, get) => ({
   targetZone: null,
   openOverlay: 'none',
   caseStudyProject: null,
-  exploredProjects: [],
-  journalOpen: false,
   miniMapOpen: false,
   audioMuted: false,
   highQuality: true,
@@ -79,7 +72,6 @@ export const usePortfolioStore = create<PortfolioState>((set, get) => ({
   setMode: (mode) =>
     set((state) => ({
       mode,
-      journalOpen: false,
       miniMapOpen: mode === 'direct' ? false : state.miniMapOpen,
     })),
 
@@ -94,68 +86,16 @@ export const usePortfolioStore = create<PortfolioState>((set, get) => ({
       targetZone: zone,
       openOverlay: 'none',
       caseStudyProject: null,
-      journalOpen: false,
       pendingOpenAfterArrival: openAfterArrival,
     }),
 
   clearTargetZone: () => set({ targetZone: null, pendingOpenAfterArrival: false }),
 
-  openZoneOverlay: (overlay) => {
-    set((state) => {
-      const isNewProject =
-        (overlay === 'trading' || overlay === 'booking' || overlay === 'pilot') &&
-        !state.exploredProjects.includes(overlay);
-      if (isNewProject) {
-        playJournalUnlock(state.audioMuted);
-      }
-      const nextExplored = isNewProject
-        ? [...state.exploredProjects, overlay as ProjectId]
-        : state.exploredProjects;
-      return {
-        openOverlay: overlay,
-        exploredProjects: nextExplored,
-        journalOpen: false,
-        caseStudyProject: null,
-      };
-    });
-  },
+  openZoneOverlay: (overlay) => set({ openOverlay: overlay, caseStudyProject: null }),
 
-  closeOverlays: () =>
-    set({
-      openOverlay: 'none',
-      caseStudyProject: null,
-      journalOpen: false,
-    }),
+  closeOverlays: () => set({ openOverlay: 'none', caseStudyProject: null }),
 
-  openCaseStudy: (project) => {
-    set((state) => {
-      if (!project) return { caseStudyProject: null };
-      const isNew = !state.exploredProjects.includes(project);
-      if (isNew) {
-        playJournalUnlock(state.audioMuted);
-      }
-      const nextExplored = isNew
-        ? [...state.exploredProjects, project]
-        : state.exploredProjects;
-      return {
-        caseStudyProject: project,
-        exploredProjects: nextExplored,
-        journalOpen: false,
-      };
-    });
-  },
-
-  markExplored: (project) =>
-    set((state) => ({
-      exploredProjects: state.exploredProjects.includes(project)
-        ? state.exploredProjects
-        : [...state.exploredProjects, project],
-    })),
-
-  toggleJournal: (force) =>
-    set((state) => ({
-      journalOpen: typeof force === 'boolean' ? force : !state.journalOpen,
-    })),
+  openCaseStudy: (project) => set({ caseStudyProject: project }),
 
   toggleMiniMap: (force) =>
     set((state) => ({
@@ -182,7 +122,6 @@ export const usePortfolioStore = create<PortfolioState>((set, get) => ({
       hasStarted: true,
       openOverlay: 'none',
       caseStudyProject: null,
-      journalOpen: false,
       targetZone: 'hub',
       activeZone: 'hub',
       pendingOpenAfterArrival: false,

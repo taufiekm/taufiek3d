@@ -86,13 +86,6 @@ export const SITE_META = {
     'No timers, no scores, no locked content. Explore at your own pace or switch to Direct Portfolio anytime.',
 };
 
-export const JOURNAL_COPY = {
-  empty: 'Every journey starts somewhere. Choose your first project.',
-  partial: 'Every project tells a different story. Keep exploring, or revisit your favorites.',
-  completed:
-    'Three projects. Three perspectives. One belief: design should help people move forward.',
-};
-
 export const ZONES: ZoneConfig[] = [
   {
     id: 'arrival',

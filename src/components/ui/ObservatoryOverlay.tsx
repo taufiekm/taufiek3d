@@ -1,3 +1,4 @@
+import { useVisits } from '../../store/useVisits';
 import { ArrowRight, CheckCircle2, Compass, Sparkles, X } from 'lucide-react';
 import { CONNECTING_DOTS, type ProjectId } from '../../data/portfolioData';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
@@ -6,7 +7,7 @@ import { playSoftClick } from '../../utils/sound';
 export function ObservatoryOverlay() {
   const openOverlay = usePortfolioStore((s) => s.openOverlay);
   const closeOverlays = usePortfolioStore((s) => s.closeOverlays);
-  const exploredProjects = usePortfolioStore((s) => s.exploredProjects);
+  const visitedZones = useVisits();
   const mode = usePortfolioStore((s) => s.mode);
   const navigateToZone = usePortfolioStore((s) => s.navigateToZone);
   const openZoneOverlay = usePortfolioStore((s) => s.openZoneOverlay);
@@ -15,7 +16,7 @@ export function ObservatoryOverlay() {
   if (openOverlay !== 'observatory') return null;
 
   const unvisited: ProjectId[] = (['trading', 'booking', 'pilot'] as ProjectId[]).filter(
-    (id) => !exploredProjects.includes(id)
+    (id) => !visitedZones.includes(id)
   );
 
   const jumpTo = (zone: ProjectId | 'studio') => {
@@ -62,7 +63,7 @@ export function ObservatoryOverlay() {
         {/* Three unifying principles side by side */}
         <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
           {CONNECTING_DOTS.map((item) => {
-            const explored = exploredProjects.includes(item.projectId);
+            const explored = visitedZones.includes(item.projectId);
             return (
               <div
                 key={item.projectId}

@@ -1,3 +1,4 @@
+import { useVisits } from '../../store/useVisits';
 import { useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronUp, Compass, Navigation } from 'lucide-react';
 import { ZONE_BY_ID, type ProjectId } from '../../data/portfolioData';
@@ -31,15 +32,14 @@ export function ZonePromptBar() {
   const activeZone = usePortfolioStore((s) => s.activeZone);
   const hoveredZone = usePortfolioStore((s) => s.hoveredZone);
   const openOverlay = usePortfolioStore((s) => s.openOverlay);
-  const journalOpen = usePortfolioStore((s) => s.journalOpen);
   const targetZone = usePortfolioStore((s) => s.targetZone);
-  const exploredProjects = usePortfolioStore((s) => s.exploredProjects);
+  const visitedZones = useVisits();
   const openZoneOverlay = usePortfolioStore((s) => s.openZoneOverlay);
   const navigateToZone = usePortfolioStore((s) => s.navigateToZone);
   const audioMuted = usePortfolioStore((s) => s.audioMuted);
   const [mobileHubCollapsed, setMobileHubCollapsed] = useState(false);
 
-  if (mode !== '3d' || !hasStarted || openOverlay !== 'none' || journalOpen) return null;
+  if (mode !== '3d' || !hasStarted || openOverlay !== 'none') return null;
 
   const displayZoneId = hoveredZone || activeZone;
   const zone = ZONE_BY_ID[displayZoneId];
@@ -69,7 +69,7 @@ export function ZonePromptBar() {
             </div>
             <div className="grid grid-cols-3 gap-2">
               {HUB_TEASERS.map((item) => {
-                const explored = exploredProjects.includes(item.id);
+                const explored = visitedZones.includes(item.id);
                 return (
                   <button
                     key={item.id}
@@ -142,7 +142,7 @@ export function ZonePromptBar() {
             {!mobileHubCollapsed && (
               <div className="mt-2 grid grid-cols-3 gap-1.5">
                 {HUB_TEASERS.map((item) => {
-                  const explored = exploredProjects.includes(item.id);
+                  const explored = visitedZones.includes(item.id);
                   return (
                     <button
                       key={item.id}

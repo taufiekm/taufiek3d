@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, CheckCircle2, Compass, FileText, Sparkles, X } from 'lucide-react';
+import { BookOpen, Compass, FileText, Sparkles, X } from 'lucide-react';
 import { PROJECTS, type ProjectId } from '../../data/portfolioData';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { playSoftClick } from '../../utils/sound';
@@ -43,10 +43,6 @@ export function ProjectOverlayModal() {
                 style={{ backgroundColor: project.accentColor }}
               >
                 {project.number} · {project.zoneName}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-emerald-300">
-                <CheckCircle2 className="h-3 w-3" />
-                Logged in Journal
               </span>
             </div>
             <h2 className="mt-2 font-display text-2xl font-bold text-amber-50">
@@ -132,7 +128,7 @@ export function ProjectOverlayModal() {
             <div className="space-y-4">
               <div className="rounded-2xl border border-amber-200/25 bg-amber-300/[0.07] p-5">
                 <div className="text-[11px] font-medium uppercase tracking-wider text-amber-200">
-                  Journal Insight · {project.title}
+                  Project Insight · {project.title}
                 </div>
                 <blockquote className="mt-2 font-display text-xl font-bold text-amber-50">
                   “{project.insightQuote}”

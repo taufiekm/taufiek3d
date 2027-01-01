@@ -9,7 +9,6 @@ export function TouchControls() {
   const mode = usePortfolioStore((s) => s.mode);
   const hasStarted = usePortfolioStore((s) => s.hasStarted);
   const openOverlay = usePortfolioStore((s) => s.openOverlay);
-  const journalOpen = usePortfolioStore((s) => s.journalOpen);
   const miniMapOpen = usePortfolioStore((s) => s.miniMapOpen);
 
   const baseRef = useRef<HTMLDivElement | null>(null);
@@ -17,7 +16,7 @@ export function TouchControls() {
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const [boosting, setBoosting] = useState(false);
 
-  if (mode !== '3d' || !hasStarted || openOverlay !== 'none' || journalOpen || miniMapOpen) {
+  if (mode !== '3d' || !hasStarted || openOverlay !== 'none' || miniMapOpen) {
     return null;
   }
 

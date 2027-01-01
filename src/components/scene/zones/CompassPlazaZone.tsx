@@ -1,3 +1,4 @@
+import { PlazaGround } from "./PlazaGround";
 import { useGLTF } from '@react-three/drei';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -64,9 +65,10 @@ export function CompassPlazaZone() {
       <ZoneInteractable zoneId="hub" radius={4.4} labelY={2.8}>
         <ContactShadowDecal position={[0, 0.03, 0]} radius={4.55} opacity={0.3} />
         {/* Outer stone border */}
+        <PlazaGround />
         <mesh position={[0, 0.07, 0]} receiveShadow>
           <cylinderGeometry args={[4.1, 4.25, 0.14, 48]} />
-          <meshStandardMaterial color="#d8cec4" map={stoneTex.map} normalMap={stoneTex.normalMap} normalScale={COMPASS_NORMAL_065} roughness={0.82} />
+          <meshStandardMaterial color="#6d4939" map={stoneTex.map} normalMap={stoneTex.normalMap} normalScale={COMPASS_NORMAL_065} roughness={0.82} />
         </mesh>
 
         {/* Dark slate circular compass inlay */}

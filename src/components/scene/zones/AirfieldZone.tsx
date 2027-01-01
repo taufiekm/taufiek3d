@@ -1,3 +1,4 @@
+import { AirfieldGround } from "./AirfieldGround";
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { RoundedBox, useGLTF } from '@react-three/drei';
@@ -737,6 +738,7 @@ export function AirfieldZone() {
   return (
     <group position={[x, y, z]}>
       <ZoneInteractable zoneId="pilot" radius={6.8} labelY={5.8}>
+        <AirfieldGround />
         {/* Main weathered asphalt runway */}
         <group position={[0, 0.08, 1.4]} rotation={[0, -0.32, 0]}>
           <RoundedBox args={[10.8, 0.14, 2.7]} radius={0.04} smoothness={2} receiveShadow>

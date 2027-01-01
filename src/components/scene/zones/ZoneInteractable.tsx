@@ -1,3 +1,4 @@
+import { useVisits } from '../../../store/useVisits';
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
@@ -21,7 +22,7 @@ export function ZoneInteractable({ zoneId, radius, labelY, children }: ZoneInter
   const activeZone = usePortfolioStore((s) => s.activeZone);
   const hasStarted = usePortfolioStore((s) => s.hasStarted);
   const openOverlay = usePortfolioStore((s) => s.openOverlay);
-  const exploredProjects = usePortfolioStore((s) => s.exploredProjects);
+  const visitedZones = useVisits();
   const setHoveredZone = usePortfolioStore((s) => s.setHoveredZone);
   const navigateToZone = usePortfolioStore((s) => s.navigateToZone);
   const openZoneOverlay = usePortfolioStore((s) => s.openZoneOverlay);
@@ -31,7 +32,7 @@ export function ZoneInteractable({ zoneId, radius, labelY, children }: ZoneInter
   const isActive = activeZone === zoneId;
   const isExplored =
     (zoneId === 'trading' || zoneId === 'booking' || zoneId === 'pilot') &&
-    exploredProjects.includes(zoneId);
+    visitedZones.includes(zoneId);
 
   useFrame((state) => {
     if (!ringRef.current) return;

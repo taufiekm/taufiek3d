@@ -8,7 +8,6 @@ import { ControlsGuide } from './components/ui/ControlsGuide';
 import { TouchControls } from './components/ui/TouchControls';
 import { ZonePromptBar } from './components/ui/ZonePromptBar';
 import { MiniMapWidget } from './components/ui/MiniMapWidget';
-import { JourneyJournalModal } from './components/ui/JourneyJournalModal';
 import { ProjectOverlayModal } from './components/ui/ProjectOverlayModal';
 import { CaseStudyDrawer } from './components/ui/CaseStudyDrawer';
 import { ObservatoryOverlay } from './components/ui/ObservatoryOverlay';
@@ -30,7 +29,6 @@ export default function App() {
   const mode = usePortfolioStore((s) => s.mode);
   const audioMuted = usePortfolioStore((s) => s.audioMuted);
   const openOverlay = usePortfolioStore((s) => s.openOverlay);
-  const journalOpen = usePortfolioStore((s) => s.journalOpen);
   const webglFailed = usePortfolioStore((s) => s.webglFailed);
   const closeOverlays = usePortfolioStore((s) => s.closeOverlays);
   const caseStudyProject = usePortfolioStore((s) => s.caseStudyProject);
@@ -77,16 +75,16 @@ export default function App() {
     }
   }, [audioMuted, mode]);
 
-  // Soft upward/downward swells when overlays, journal, or case study drawer open/close
+  // Soft upward/downward swells when overlays or case study drawer open/close
   useEffect(() => {
-    const anyOpen = openOverlay !== 'none' || journalOpen || caseStudyProject !== null;
+    const anyOpen = openOverlay !== 'none' || caseStudyProject !== null;
     if (anyOpen && !prevModalOpenRef.current) {
       playModalOpen(audioMuted);
     } else if (!anyOpen && prevModalOpenRef.current) {
       playModalClose(audioMuted);
     }
     prevModalOpenRef.current = anyOpen;
-  }, [openOverlay, journalOpen, caseStudyProject, audioMuted]);
+  }, [openOverlay, caseStudyProject, audioMuted]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -114,7 +112,6 @@ export default function App() {
           state.mode === '3d' &&
           state.hasStarted &&
           state.openOverlay === 'none' &&
-          !state.journalOpen &&
           !state.caseStudyProject
         ) {
           const zone = ZONE_BY_ID[state.hoveredZone || state.activeZone];
@@ -153,7 +150,6 @@ export default function App() {
       <MiniMapWidget />
 
       {/* Modals & Drawers shared across both modes */}
-      <JourneyJournalModal />
       <ProjectOverlayModal />
       <ObservatoryOverlay />
       <DesignerStudioOverlay />

@@ -125,7 +125,6 @@ export function MiniMapWidget() {
   const mode = usePortfolioStore((s) => s.mode);
   const hasStarted = usePortfolioStore((s) => s.hasStarted);
   const openOverlay = usePortfolioStore((s) => s.openOverlay);
-  const journalOpen = usePortfolioStore((s) => s.journalOpen);
   const miniMapOpen = usePortfolioStore((s) => s.miniMapOpen);
   const toggleMiniMap = usePortfolioStore((s) => s.toggleMiniMap);
   const activeZone = usePortfolioStore((s) => s.activeZone);
@@ -136,7 +135,7 @@ export function MiniMapWidget() {
   const roverHeading = usePortfolioStore((s) => s.roverHeading);
   const audioMuted = usePortfolioStore((s) => s.audioMuted);
 
-  if (mode !== '3d' || !hasStarted || openOverlay !== 'none' || journalOpen) return null;
+  if (mode !== '3d' || !hasStarted || openOverlay !== 'none') return null;
 
   // Map scaled world coordinates to SVG percentages [10..90]
   const roverX = Math.max(10, Math.min(90, 50 + (roverPos[0] / (26 * ISLAND_SCALE)) * 38));

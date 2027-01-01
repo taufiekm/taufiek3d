@@ -632,7 +632,7 @@ export function UfoRover({ roverRef }: RoverControllerProps) {
     const keys = keysRef.current;
     const store = usePortfolioStore.getState();
 
-    const controlsLocked = openOverlay !== 'none' || caseStudyProject !== null || store.journalOpen;
+    const controlsLocked = openOverlay !== 'none' || caseStudyProject !== null;
 
     let boosting = false;
     let manualMoving = false;

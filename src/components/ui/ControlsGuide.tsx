@@ -6,7 +6,6 @@ export function ControlsGuide() {
   const mode = usePortfolioStore((s) => s.mode);
   const hasStarted = usePortfolioStore((s) => s.hasStarted);
   const openOverlay = usePortfolioStore((s) => s.openOverlay);
-  const journalOpen = usePortfolioStore((s) => s.journalOpen);
 
   const [collapsed, setCollapsed] = useState(false);
   const [pressed, setPressed] = useState<Record<string, boolean>>({});
@@ -27,7 +26,7 @@ export function ControlsGuide() {
     };
   }, []);
 
-  if (mode !== '3d' || !hasStarted || openOverlay !== 'none' || journalOpen) return null;
+  if (mode !== '3d' || !hasStarted || openOverlay !== 'none') return null;
 
   const isW = Boolean(pressed['w'] || pressed['arrowup']);
   const isA = Boolean(pressed['a'] || pressed['arrowleft']);
