@@ -1,3 +1,4 @@
+import { visit } from '../../store/useVisits';
 import React, { Component, Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
@@ -683,6 +684,7 @@ export function UfoRover({ roverRef }: RoverControllerProps) {
         const shouldOpen = store.pendingOpenAfterArrival;
         store.clearTargetZone();
         store.setActiveZone(targetZone);
+        visit(targetZone);
         lastActiveZoneRef.current = targetZone;
         if (hasStarted) {
           playArrivalChime(store.audioMuted);
@@ -792,6 +794,7 @@ export function UfoRover({ roverRef }: RoverControllerProps) {
           nearest = z.id;
         }
       }
+      if (hasStarted && nearestDist < 9.5 && !targetZone) visit(nearest);
       if (nearestDist < 9.5 && nearest !== lastActiveZoneRef.current && !targetZone) {
         lastActiveZoneRef.current = nearest;
         store.setActiveZone(nearest);

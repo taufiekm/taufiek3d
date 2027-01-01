@@ -1,3 +1,4 @@
+import { ExplorationTracker } from './components/ui/ExplorationTracker';
 import { useEffect, useRef } from 'react';
 import { PortfolioCanvas } from './components/scene/PortfolioCanvas';
 import { TopHud } from './components/ui/TopHud';
@@ -139,6 +140,7 @@ export default function App() {
 
       {/* Minimal Persistent HUD */}
       <TopHud />
+      <ExplorationTracker />
 
       {/* Initial 3D Loading Screen */}
       <LoadingScreen />

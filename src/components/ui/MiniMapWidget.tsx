@@ -1,3 +1,4 @@
+import { useVisits } from '../../store/useVisits';
 import { Maximize2, X } from 'lucide-react';
 import { ZONE_BY_ID, ZONES } from '../../data/portfolioData';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
@@ -13,7 +14,7 @@ function IslandRadarSvg({
   compact,
   activeZone,
   targetZone,
-  exploredProjects,
+  visits,
 }: {
   roverX: number;
   roverY: number;
@@ -23,7 +24,7 @@ function IslandRadarSvg({
   compact: boolean;
   activeZone: string;
   targetZone: string | null;
-  exploredProjects: string[];
+  visits: string[];
 }) {
   return (
     <svg viewBox="0 0 100 100" className="h-full w-full">
@@ -71,21 +72,19 @@ function IslandRadarSvg({
 
       {/* Compact zone beacons (expanded mode renders clickable HTML pins on top) */}
       {compact &&
-        ZONES.filter((z) => z.id !== 'arrival').map((z) => {
+        ZONES.map((z) => {
           const isCurrent = activeZone === z.id;
           const isTarget = targetZone === z.id;
-          const isExplored =
-            (z.id === 'trading' || z.id === 'booking' || z.id === 'pilot') &&
-            exploredProjects.includes(z.id);
+          const isExplored = visits.includes(z.id);
           return (
             <g key={z.id}>
-              {(isCurrent || isTarget) && (
+              {(isCurrent || isTarget || isExplored) && (
                 <circle
                   cx={z.mapCoords.x}
                   cy={z.mapCoords.y}
                   r="6.2"
                   fill="none"
-                  stroke={isTarget ? '#38e8ff' : z.accentColor}
+                  stroke={isTarget ? '#38e8ff' : '#ffdf88'}
                   strokeWidth="1.2"
                   opacity="0.7"
                 />
@@ -94,7 +93,7 @@ function IslandRadarSvg({
                 cx={z.mapCoords.x}
                 cy={z.mapCoords.y}
                 r={isCurrent ? 3.8 : 3.0}
-                fill={isExplored ? '#34d399' : z.accentColor}
+                fill={z.accentColor}
                 stroke={isCurrent ? '#ffffff' : 'rgba(15,20,38,0.85)'}
                 strokeWidth={isCurrent ? 1.2 : 0.8}
               />
@@ -131,7 +130,7 @@ export function MiniMapWidget() {
   const toggleMiniMap = usePortfolioStore((s) => s.toggleMiniMap);
   const activeZone = usePortfolioStore((s) => s.activeZone);
   const targetZone = usePortfolioStore((s) => s.targetZone);
-  const exploredProjects = usePortfolioStore((s) => s.exploredProjects);
+  const visits = useVisits();
   const navigateToZone = usePortfolioStore((s) => s.navigateToZone);
   const roverPos = usePortfolioStore((s) => s.roverPos);
   const roverHeading = usePortfolioStore((s) => s.roverHeading);
@@ -147,7 +146,7 @@ export function MiniMapWidget() {
   const targetCoords = targetZone ? ZONE_BY_ID[targetZone].mapCoords : null;
   const currentLabel = ZONE_BY_ID[activeZone].shortLabel;
 
-  // Always-On Compact Live Radar (top-right corner)
+  // Always-On Compact Live Radar (bottom-right corner)
   if (!miniMapOpen) {
     return (
       <button
@@ -158,7 +157,7 @@ export function MiniMapWidget() {
         }}
         aria-label="Expand live radar mini-map"
         title="Click to expand map & teleport"
-        className="glass-panel-warm group fixed right-3 top-14 z-30 w-[96px] overflow-hidden rounded-2xl p-1.5 text-left transition-transform hover:scale-[1.03] sm:right-6 sm:top-20 sm:w-[144px] sm:p-2"
+        className="glass-panel-warm group fixed right-3 bottom-4 z-30 w-[82px] overflow-hidden rounded-2xl p-1.5 text-left transition-transform hover:scale-[1.03] md:right-5 md:w-[140px] md:p-2"
       >
         <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-amber-200/15 bg-[#0e1326]/90">
           {/* Tiny North compass marker */}
@@ -174,7 +173,7 @@ export function MiniMapWidget() {
             compact
             activeZone={activeZone}
             targetZone={targetZone}
-            exploredProjects={exploredProjects}
+            visits={visits}
           />
         </div>
         <div className="mt-1 flex items-center justify-between gap-1 px-0.5 sm:mt-1.5">
@@ -189,7 +188,7 @@ export function MiniMapWidget() {
 
   // Expanded Interactive Teleport Map
   return (
-    <aside className="fixed right-3 top-14 z-40 w-72 sm:right-6 sm:top-16">
+    <aside className="fixed right-3 bottom-4 z-40 w-72 max-h-[85dvh] overflow-y-auto sm:right-5">
       <div className="glass-panel-warm rounded-2xl p-3.5">
         <div className="mb-2 flex items-center justify-between">
           <div>
@@ -224,15 +223,13 @@ export function MiniMapWidget() {
             compact={false}
             activeZone={activeZone}
             targetZone={targetZone}
-            exploredProjects={exploredProjects}
+            visits={visits}
           />
 
           {/* 7 Clickable zone nodes */}
           {ZONES.map((z) => {
             const isCurrent = activeZone === z.id;
-            const isExplored =
-              (z.id === 'trading' || z.id === 'booking' || z.id === 'pilot') &&
-              exploredProjects.includes(z.id);
+            const isExplored = visits.includes(z.id);
             return (
               <button
                 key={z.id}
@@ -264,7 +261,7 @@ export function MiniMapWidget() {
 
         {/* Quick list */}
         <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-          {ZONES.filter((z) => z.id !== 'arrival').map((z) => (
+          {ZONES.map((z) => (
             <button
               key={z.id}
               type="button"

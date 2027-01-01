@@ -1,4 +1,4 @@
-import { BookOpen, Layers, Map, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Layers, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import {
   playArrivalChime,
@@ -13,8 +13,6 @@ export function TopHud() {
   const exploredCount = usePortfolioStore((s) => s.exploredProjects.length);
   const toggleJournal = usePortfolioStore((s) => s.toggleJournal);
   const journalOpen = usePortfolioStore((s) => s.journalOpen);
-  const toggleMiniMap = usePortfolioStore((s) => s.toggleMiniMap);
-  const miniMapOpen = usePortfolioStore((s) => s.miniMapOpen);
   const audioMuted = usePortfolioStore((s) => s.audioMuted);
   const toggleAudio = usePortfolioStore((s) => s.toggleAudio);
   const highQuality = usePortfolioStore((s) => s.highQuality);
@@ -61,7 +59,7 @@ export function TopHud() {
         </div>
       </div>
 
-      {/* Right: Journal, High FX, Audio, Map (aligned above Live Radar) */}
+      {/* Right: Journal, High FX, Audio */}
       <div className="pointer-events-auto flex items-center gap-2">
         <button
           type="button"
@@ -129,22 +127,6 @@ export function TopHud() {
           <span className="hidden lg:inline">{audioMuted ? 'Sound' : 'SFX On'}</span>
         </button>
 
-        {mode === '3d' && (
-          <button
-            type="button"
-            onClick={() => {
-              playSoftClick(audioMuted);
-              toggleMiniMap();
-            }}
-            className={`glass-pill flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all hover:border-amber-200/50 ${
-              miniMapOpen ? 'border-amber-200/60 bg-amber-300/20 text-amber-100' : 'text-amber-50/90'
-            }`}
-            title="Mini-Map & Teleport"
-          >
-            <Map className="h-3.5 w-3.5 text-amber-200" />
-            <span className="hidden md:inline">Map</span>
-          </button>
-        )}
       </div>
     </header>
   );

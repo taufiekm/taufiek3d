@@ -1,3 +1,4 @@
+import { visit } from './useVisits';
 import { create } from 'zustand';
 import { ZONE_BY_ID, type ProjectId, type ZoneId } from '../data/portfolioData';
 import { playJournalUnlock } from '../utils/sound';
@@ -64,15 +65,17 @@ export const usePortfolioStore = create<PortfolioState>((set, get) => ({
   resetCounter: 0,
   pendingOpenAfterArrival: false,
 
-  startExploring: () =>
+  startExploring: () => {
+    visit('arrival');
     set({
       hasStarted: true,
       mode: '3d',
-      activeZone: 'hub',
+      activeZone: 'arrival',
       targetZone: 'hub',
       pendingOpenAfterArrival: false,
-    }),
+    });
 
+  }, 
   setMode: (mode) =>
     set((state) => ({
       mode,

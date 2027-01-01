@@ -68,3 +68,36 @@
 .custom-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 214, 140, 0.45);
 }
+
+/* Keep the landscape visible through the checklist. */
+.island-nav {
+  position:fixed; top:78px; left:30px; z-index:32;
+  color:#fffaf0; text-shadow:0 1px 3px #090819,0 0 7px #090819aa;
+  font-size:13px; font-weight:500;
+}
+.island-nav button {display:flex; align-items:center; gap:10px; text-shadow:inherit; transition:color .2s}
+.island-nav svg {filter:drop-shadow(0 1px 2px #101020aa)}
+.island-title {font-size:10px; text-transform:uppercase; font-weight:700; letter-spacing:.14em; min-height:26px}
+.island-title span {color:#ffe299; font-variant-numeric:tabular-nums; letter-spacing:.06em}
+.island-nav ol {margin-top:5px;max-height:calc(100dvh - 335px);overflow:auto;scrollbar-width:thin}
+.island-nav li {position:relative}
+.island-nav li:not(:last-child)::after {content:'';position:absolute;top:calc(50% + 8px);height:calc(100% - 16px);left:7px;width:1px;background:#fff1c854;pointer-events:none}
+.island-nav li button {height:29px;width:100%;color:#ffffffc9}
+.island-mark {display:grid;place-items:center;width:15px;color:#ffe294}
+.island-mark:empty::after {content:'';width:9px;height:9px;border-radius:100%;border:1.3px solid #fffC;box-shadow:0 1px 3px #17112177}
+.island-nav li button:is(:hover,:focus-visible,[aria-current],[data-flight=true]) {color:#ffe594}
+.island-nav [aria-current] {font-weight:700}
+.island-arrow {opacity:0;transform:translateX(-4px);transition:.2s}
+.island-nav button:is(:hover,:focus-visible,[data-flight=true]) .island-arrow {opacity:1;transform:none}
+@media (prefers-reduced-motion:no-preference) {
+  .island-mark svg {animation:visit-in .38s ease-out}
+  [data-flight=true] .island-mark {animation:travel 1s infinite alternate}
+  @keyframes visit-in {from {opacity:0;transform:scale(.4)} 65% {transform:scale(1.25)}}
+  @keyframes travel {from {opacity:.45} to {opacity:1;transform:scale(1.18)}}
+}
+@media (max-width:767px),(max-height:559px) {
+  .island-nav {top:58px;left:16px;font-size:12px}
+  .island-nav ol {max-height:calc(100dvh - 310px);min-height:70px}
+  .island-nav li button {height:34px}
+  .island-title {min-height:32px}
+}

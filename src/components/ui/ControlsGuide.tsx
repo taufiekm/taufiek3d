@@ -59,7 +59,7 @@ export function ControlsGuide() {
   return (
     <aside
       aria-label="Controls guide"
-      className="glass-panel fixed bottom-4 left-4 z-30 hidden w-56 rounded-2xl p-3.5 sm:block"
+      className="glass-panel fixed bottom-4 left-4 z-30 hidden w-56 rounded-2xl p-3.5 md:block"
     >
       <div className="mb-2.5 flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-amber-100">
