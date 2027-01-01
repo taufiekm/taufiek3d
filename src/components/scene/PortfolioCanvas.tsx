@@ -1,3 +1,5 @@
+import { Phoenix } from "./Phoenix";
+import { Suspense } from "react";
 import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useProgress } from '@react-three/drei';
@@ -87,6 +89,7 @@ export function PortfolioCanvas() {
         <TradingOutpostZone />
         <BookingPavilionZone />
         <AirfieldZone />
+        <Suspense fallback={null}><Phoenix /></Suspense>
         <ObservatoryZone />
         <DesignerStudioZone />
 

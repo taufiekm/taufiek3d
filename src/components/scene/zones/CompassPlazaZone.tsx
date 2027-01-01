@@ -1,10 +1,10 @@
-import { useMemo, useRef } from 'react';
+import { useGLTF } from '@react-three/drei';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
 import {
-  getBrushedMetalTextures,
   getSlateTextures,
   getStoneBrickTextures,
 } from '../../../utils/proceduralTextures';
@@ -14,59 +14,34 @@ import { ZoneInteractable } from './ZoneInteractable';
 const COMPASS_NORMAL_055 = new THREE.Vector2(0.55, 0.55);
 const COMPASS_NORMAL_065 = new THREE.Vector2(0.65, 0.65);
 
+// The GLB origin is the foot of the post. Its arm extends along local +X.
 function LampPost({ pos }: { pos: [number, number, number] }) {
-  const metalTex = useMemo(() => getBrushedMetalTextures(), []);
+  const { scene } = useGLTF(`${import.meta.env.BASE_URL}models/compass-lantern.glb`, false, true);
+  const { model, glass } = useMemo(() => {
+    // Share geometry and textures, but let each lantern pulse independently.
+    const model = scene.clone();
+    const mesh = model.getObjectByName('CompassLantern') as THREE.Mesh<
+      THREE.BufferGeometry, THREE.MeshStandardMaterial
+    >;
+    const glass = mesh.material.clone();
+    mesh.material = glass;
+    glass.emissiveIntensity = 3.4;
+    return { model, glass };
+  }, [scene]);
+  useEffect(() => () => glass.dispose(), [glass]);
+
+  const left = pos[0] < 0;
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + (left ? 0 : 2.1);
+    glass.emissiveIntensity = 3.4 + 0.22 * Math.sin(t * 2) + 0.08 * Math.sin(t * 4.7);
+  });
+
   return (
-    <group position={pos}>
+    <group position={pos} rotation={[0, left ? 0 : Math.PI, 0]}>
       <ContactShadowDecal position={[0, 0.03, 0]} radius={0.58} opacity={0.34} />
-      <mesh position={[0, 0.12, 0]} castShadow>
-        <cylinderGeometry args={[0.16, 0.22, 0.24, 12]} />
-        <meshStandardMaterial
-          color="#7a8290"
-          map={metalTex.map}
-          normalMap={metalTex.normalMap}
-          normalScale={COMPASS_NORMAL_055}
-          roughnessMap={metalTex.roughnessMap}
-          roughness={0.3}
-          metalness={0.76}
-          envMapIntensity={1.25}
-        />
-      </mesh>
-      <mesh position={[0, 1.0, 0]} castShadow>
-        <cylinderGeometry args={[0.06, 0.09, 1.65, 10]} />
-        <meshStandardMaterial
-          color="#6c7382"
-          map={metalTex.map}
-          normalMap={metalTex.normalMap}
-          normalScale={COMPASS_NORMAL_055}
-          roughnessMap={metalTex.roughnessMap}
-          roughness={0.3}
-          metalness={0.76}
-          envMapIntensity={1.25}
-        />
-      </mesh>
-      <mesh position={[0, 1.9, 0]}>
-        <sphereGeometry args={[0.19, 16, 16]} />
-        <meshStandardMaterial
-          color="#fff4c2"
-          emissive="#ffd06b"
-          emissiveIntensity={2.0}
-        />
-      </mesh>
-      <mesh position={[0, 2.08, 0]}>
-        <coneGeometry args={[0.28, 0.16, 12]} />
-        <meshStandardMaterial
-          color="#5c6370"
-          map={metalTex.map}
-          normalMap={metalTex.normalMap}
-          normalScale={COMPASS_NORMAL_055}
-          roughnessMap={metalTex.roughnessMap}
-          roughness={0.3}
-          metalness={0.76}
-          envMapIntensity={1.25}
-        />
-      </mesh>
-      <GlowHalo position={[0, 1.9, 0]} color="#ffd166" size={1.9} opacity={0.62} />
+      <primitive object={model} scale={2.6} dispose={null} />
+      <GlowHalo position={[0.67, 1.71, 0]} color="#ffce70" size={1.72} opacity={0.58} />
+      <LightPool position={[0.67, 0.16, 0]} color="#ffbf58" radius={1.48} opacity={0.43} />
     </group>
   );
 }
