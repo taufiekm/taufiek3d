@@ -10,7 +10,7 @@ import {
   getWaterRippleTextures,
 } from '../../../utils/proceduralTextures';
 import { isMobileDevice } from '../../../utils/device';
-import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
+import { ContactShadowDecal, GlowHalo, GroundingDustSkirt, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 const DESERT_BUSHES_GLB_URL = `${import.meta.env.BASE_URL}models/desert-bushes.glb`;
@@ -131,6 +131,7 @@ function DomeUnit({
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
   return (
     <group position={pos} rotation={[0, doorAngle, 0]}>
+      <GroundingDustSkirt position={[0, 0.015, 0]} innerRadius={radius * 0.88} radius={radius * 1.42} opacity={0.82} />
       <ContactShadowDecal position={[0, 0.03, 0]} radius={radius * 1.24} opacity={0.36} />
       {/* Smooth cream/white dome body with soft hand-sculpted plaster */}
       <mesh position={[0, height * 0.5, 0]} castShadow receiveShadow>
@@ -444,6 +445,7 @@ export function BookingPavilionZone() {
 
         {/* Serene circular glowing aqua water courtyard */}
         <group position={[-0.2, 0, 1.9]}>
+          <GroundingDustSkirt position={[0, 0.015, 0]} innerRadius={1.45} radius={2.15} opacity={0.82} />
           <mesh position={[0, 0.08, 0]} receiveShadow>
             <cylinderGeometry args={[1.45, 1.55, 0.16, 32]} />
             <meshStandardMaterial

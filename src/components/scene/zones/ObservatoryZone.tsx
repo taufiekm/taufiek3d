@@ -10,7 +10,7 @@ import {
   getStoneBrickTextures,
   getWoodPlankTextures,
 } from '../../../utils/proceduralTextures';
-import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
+import { ContactShadowDecal, GlowHalo, GroundingDustSkirt, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 const OBS_NORMAL_045 = new THREE.Vector2(0.45, 0.45);
@@ -36,6 +36,7 @@ function PlainObservatoryDome({
   const woodTex = useMemo(() => getWoodPlankTextures(), []);
   return (
     <group position={pos} scale={scale}>
+      <GroundingDustSkirt position={[0, 0.015, 0]} innerRadius={1.35} radius={2.25} opacity={0.85} />
       <ContactShadowDecal position={[0, 0.03, 0]} radius={2.0} opacity={0.36} />
       {/* Circular base with soft plaster */}
       <mesh position={[0, 0.85, 0]} castShadow receiveShadow>
@@ -154,6 +155,7 @@ export function ObservatoryZone() {
   return (
     <group position={[x, y, z]}>
       <ZoneInteractable zoneId="observatory" radius={6.2} labelY={5.0}>
+        <GroundingDustSkirt position={[0, 0.015, 0]} innerRadius={5.05} radius={6.7} opacity={0.85} />
         <ContactShadowDecal position={[0, 0.03, 0]} radius={6.25} opacity={0.34} />
         {/* Elevated circular stone deck with carved stone normal relief */}
         <mesh position={[0, 0.12, 0]} receiveShadow castShadow>

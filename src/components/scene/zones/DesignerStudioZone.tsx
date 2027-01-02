@@ -9,7 +9,7 @@ import {
   getStoneBrickTextures,
   getWoodPlankTextures,
 } from '../../../utils/proceduralTextures';
-import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
+import { ContactShadowDecal, GlowHalo, GroundingDustSkirt, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 const STUDIO_NORMAL_050 = new THREE.Vector2(0.5, 0.5);
@@ -36,6 +36,7 @@ export function DesignerStudioZone() {
   return (
     <group position={[x, y, z]}>
       <ZoneInteractable zoneId="studio" radius={5.2} labelY={5.2}>
+        <GroundingDustSkirt position={[0, 0.015, 0]} innerRadius={3.65} radius={5.2} opacity={0.85} />
         <ContactShadowDecal position={[0, 0.06, 0]} radius={4.75} opacity={0.36} />
         {/* Raised circular wooden deck with crisp plank normal relief */}
         <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
@@ -155,6 +156,7 @@ export function DesignerStudioZone() {
 
         {/* Glowing cosmic crystal orb on carved stone pedestal (left of studio) */}
         <group position={[-4.5, 0, 0.8]}>
+          <GroundingDustSkirt position={[0, 0.015, 0]} innerRadius={0.78} radius={1.35} opacity={0.82} />
           <ContactShadowDecal position={[0, 0.03, 0]} radius={1.15} opacity={0.36} />
           <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[0.55, 0.82, 1.1, 16]} />

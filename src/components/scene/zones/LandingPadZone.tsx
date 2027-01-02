@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { ZONE_BY_ID } from '../../../data/portfolioData';
 import { getTerrainHeight } from '../../../utils/terrain';
 import { getBrushedMetalTextures, getSlateTextures } from '../../../utils/proceduralTextures';
-import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
+import { ContactShadowDecal, GlowHalo, GroundingDustSkirt, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 const PAD_NORMAL_055 = new THREE.Vector2(0.55, 0.55);
@@ -19,6 +19,7 @@ export function LandingPadZone() {
   return (
     <group position={[x, y, z]}>
       <ZoneInteractable zoneId="arrival" radius={4.6} labelY={3.2}>
+        <GroundingDustSkirt position={[0, 0.015, 0]} innerRadius={3.9} radius={5.5} opacity={0.88} />
         <ContactShadowDecal position={[0, 0.03, 0]} radius={4.85} opacity={0.34} />
         {/* Raised outer metallic rim */}
         <mesh position={[0, 0.08, 0]} receiveShadow castShadow>

@@ -1,11 +1,65 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Environment, Lightformer, Sparkles, Stars, useGLTF } from '@react-three/drei';
+import { Environment, Sparkles, Stars, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { isMobileDevice } from '../../utils/device';
 import { CosmicSpace } from './CosmicSpace';
 
 const BOULDER_GLB_URL = `${import.meta.env.BASE_URL}models/boulder-01.glb`;
+const HDRI_URL = `${import.meta.env.BASE_URL}hdri/mars-twilight-1k.hdr`;
+
+const HEIGHT_FOG_VERTEX = /* glsl */ `
+  varying vec3 vWorldPos;
+  void main() {
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const HEIGHT_FOG_FRAGMENT = /* glsl */ `
+  uniform float uTime;
+  varying vec3 vWorldPos;
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    return mix(
+      mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
+  void main() {
+    float r = length(vWorldPos.xz);
+    float innerFade = smoothstep(26.0, 34.0, r);
+    float outerFade = 1.0 - smoothstep(50.0, 64.0, r);
+    float ring = innerFade * outerFade;
+    if (ring <= 0.002) discard;
+
+    vec2 drift1 = vWorldPos.xz * 0.065 + vec2(uTime * 0.018, -uTime * 0.012);
+    vec2 drift2 = vWorldPos.xz * 0.13 - vec2(uTime * 0.011, uTime * 0.016);
+    float n = vnoise(drift1) * 0.6 + vnoise(drift2) * 0.4;
+    float mist = smoothstep(0.28, 0.85, n);
+
+    vec2 dir = normalize(vWorldPos.xz + 0.0001);
+    float sunSide = clamp(dot(dir, normalize(vec2(44.0, 24.0))) * 0.5 + 0.5, 0.0, 1.0);
+    vec3 coolMist = vec3(0.23, 0.31, 0.51);
+    vec3 warmMist = vec3(0.85, 0.545, 0.40);
+    vec3 col = mix(coolMist, warmMist, pow(sunSide, 1.45));
+
+    float alpha = ring * (0.35 + 0.65 * mist) * 0.26;
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
 
 const AURORA_VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -162,16 +216,40 @@ export function LightingAndSky() {
     []
   );
 
+  const heightFogMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+        },
+        vertexShader: HEIGHT_FOG_VERTEX,
+        fragmentShader: HEIGHT_FOG_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      auroraMat1.dispose();
+      auroraMat2.dispose();
+      heightFogMat.dispose();
+    };
+  }, [auroraMat1, auroraMat2, heightFogMat]);
+
   useFrame((state) => {
     const t = state.clock.elapsedTime % 1800;
     auroraMat1.uniforms.uTime.value = t;
     auroraMat2.uniforms.uTime.value = t + 4.2;
+    heightFogMat.uniforms.uTime.value = t;
   });
 
   return (
     <group>
       <color attach="background" args={['#090c1d']} />
-      <fogExp2 attach="fog" args={['#141226', 0.0036]} />
+      <fogExp2 attach="fog" args={['#120f22', 0.0034]} />
 
       {/* Dramatic golden-hour raking sun + Mars ground bounce + subtle cosmic rim */}
       <ambientLight intensity={0.09} color="#ffdcc2" />
@@ -183,74 +261,24 @@ export function LightingAndSky() {
         castShadow
         shadow-mapSize={isMobile ? [1024, 1024] : [2048, 2048]}
         shadow-radius={4}
-        shadow-camera-left={-36}
-        shadow-camera-right={36}
-        shadow-camera-top={36}
-        shadow-camera-bottom={-36}
+        shadow-camera-left={-33}
+        shadow-camera-right={33}
+        shadow-camera-top={33}
+        shadow-camera-bottom={-33}
         shadow-camera-near={8}
         shadow-camera-far={125}
-        shadow-bias={-0.00025}
-        shadow-normalBias={0.028}
+        shadow-bias={-0.00018}
+        shadow-normalBias={0.022}
       />
       <directionalLight position={[-30, 14, -26]} intensity={0.55} color="#5eead4" />
 
-      {/* Physically coherent Mars-twilight HDRI environment reflections */}
-      <Environment resolution={isMobile ? 128 : 256} frames={1} environmentIntensity={isMobile ? 0.62 : 0.76}>
-        {/* Golden-hour solar disc */}
-        <Lightformer
-          form="circle"
-          intensity={4.5}
-          color="#ffdcb0"
-          position={[36, 20, 20]}
-          scale={10}
-          target={[0, 0, 0]}
+      {/* Real Radiance RGBE HDRI environment reflections matching golden-hour Mars twilight */}
+      <Suspense fallback={null}>
+        <Environment
+          files={HDRI_URL}
+          environmentIntensity={isMobile ? 0.5 : 0.62}
         />
-        {/* Warm horizon sunset band */}
-        <Lightformer
-          form="rect"
-          intensity={1.6}
-          color="#f59e6b"
-          position={[32, 5, 16]}
-          scale={[48, 10, 1]}
-          target={[0, 0, 0]}
-        />
-        {/* Cosmic zenith twilight sky */}
-        <Lightformer
-          form="rect"
-          intensity={1.15}
-          color="#4c7bd9"
-          position={[0, 30, 0]}
-          scale={[52, 52, 1]}
-          rotation={[Math.PI / 2, 0, 0]}
-        />
-        {/* Cyan nebula side rim */}
-        <Lightformer
-          form="rect"
-          intensity={1.35}
-          color="#38bdf8"
-          position={[-32, 12, -20]}
-          scale={[38, 16, 1]}
-          target={[0, 0, 0]}
-        />
-        {/* Warm red-terracotta Mars ground bounce */}
-        <Lightformer
-          form="rect"
-          intensity={1.25}
-          color="#9a4a34"
-          position={[0, -14, 0]}
-          scale={[65, 65, 1]}
-          rotation={[-Math.PI / 2, 0, 0]}
-        />
-        {/* Violet back nebula */}
-        <Lightformer
-          form="circle"
-          intensity={0.95}
-          color="#a78bfa"
-          position={[12, 12, -32]}
-          scale={20}
-          target={[0, 0, 0]}
-        />
-      </Environment>
+      </Suspense>
 
       {/* 360° creative nebula, Milky Way, ringed planet, moons, spiral galaxy & comets */}
       <CosmicSpace />
@@ -300,6 +328,16 @@ export function LightingAndSky() {
         material={auroraMat2}
       >
         <cylinderGeometry args={[36, 40, 16, 64, 1, true, 0, Math.PI * 2]} />
+      </mesh>
+
+      {/* Subtle cliff-edge height fog shroud for atmospheric depth */}
+      <mesh
+        position={[0, -1.35, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        material={heightFogMat}
+        raycast={() => null}
+      >
+        <ringGeometry args={[26, 64, 96, 1]} />
       </mesh>
 
       {/* Floating photogrammetry asteroid rocks around the island perimeter */}

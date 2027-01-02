@@ -3,15 +3,20 @@ import * as THREE from 'three';
 import {
   Bloom,
   BrightnessContrast,
+  ChromaticAberration,
   EffectComposer,
   HueSaturation,
   N8AO,
+  Noise,
+  SMAA,
   ToneMapping,
   Vignette,
 } from '@react-three/postprocessing';
-import { ToneMappingMode } from 'postprocessing';
+import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import { usePortfolioStore } from '../../store/usePortfolioStore';
 import { isMobileDevice } from '../../utils/device';
+
+const CA_OFFSET = new THREE.Vector2(0.00042, 0.00042);
 
 class PostFXErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -81,12 +86,25 @@ export function PostProcessingRig() {
             radius={0.64}
           />
           {/* Subtle filmic contrast & saturation polish (zero blur) */}
-          <BrightnessContrast brightness={0.01} contrast={0.075} />
-          <HueSaturation hue={0} saturation={0.06} />
+          <BrightnessContrast brightness={0.005} contrast={0.085} />
+          <HueSaturation hue={0} saturation={0.11} />
           {/* Subtle miniature vignette framing */}
           <Vignette eskil={false} offset={0.26} darkness={0.34} />
+          {/* Faint corner-only lens dispersion (center stays razor-sharp, zero blur) */}
+          <ChromaticAberration
+            offset={CA_OFFSET}
+            radialModulation
+            modulationOffset={0.38}
+          />
           {/* True AgX tone mapping inside the EffectComposer pipeline */}
           <ToneMapping mode={ToneMappingMode.AGX} />
+          {/* Subtle post-tonemap photographic grain eliminating sky/fog banding */}
+          <Noise
+            blendFunction={BlendFunction.SOFT_LIGHT}
+            opacity={0.04}
+          />
+          {/* Lightweight post-tonemap SMAA smooths fences, antennas & steel edges */}
+          <SMAA />
         </EffectComposer>
       )}
     </PostFXErrorBoundary>

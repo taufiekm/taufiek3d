@@ -17,6 +17,7 @@ import {
   getContactShadowTexture,
   getDustPuffTexture,
   getGlowSpriteTexture,
+  getRoverTrackDecalTexture,
 } from '../../utils/proceduralTextures';
 import { isMobileDevice } from '../../utils/device';
 
@@ -860,6 +861,91 @@ export function UfoRover({ roverRef }: RoverControllerProps) {
 
       {/* World-space thruster sparks & warm dust trail */}
       <RoverThrusterTrail roverRef={roverRef} />
+      {/* Fading ground hover-scorch / displaced sand imprints */}
+      <RoverGroundTracks roverRef={roverRef} />
     </>
+  );
+}
+
+const TRACK_COUNT = 28;
+const TRACK_LIFE = 6.5;
+
+function RoverGroundTracks({
+  roverRef,
+}: {
+  roverRef: React.MutableRefObject<THREE.Group | null>;
+}) {
+  const meshRef = useRef<THREE.InstancedMesh | null>(null);
+  const trackTex = useMemo(() => getRoverTrackDecalTexture(), []);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const lastPosRef = useRef<{ x: number; z: number; init: boolean }>({ x: 0, z: 0, init: false });
+  const cursorRef = useRef(0);
+  const stampsRef = useRef(
+    Array.from({ length: TRACK_COUNT }, () => ({ x: 0, y: -999, z: 0, yaw: 0, age: 99 }))
+  );
+
+  useFrame((_, rawDelta) => {
+    const mesh = meshRef.current;
+    const rover = roverRef.current;
+    if (!mesh || !rover) return;
+    const delta = Math.min(rawDelta, 0.05);
+
+    const rx = rover.position.x;
+    const rz = rover.position.z;
+    if (!lastPosRef.current.init) {
+      lastPosRef.current = { x: rx, z: rz, init: true };
+    } else if (Math.hypot(rx - lastPosRef.current.x, rz - lastPosRef.current.z) >= 1.15) {
+      lastPosRef.current.x = rx;
+      lastPosRef.current.z = rz;
+      const st = stampsRef.current[cursorRef.current];
+      cursorRef.current = (cursorRef.current + 1) % TRACK_COUNT;
+      st.x = rx;
+      st.z = rz;
+      st.y = getTerrainHeight(rx, rz) + 0.045;
+      st.yaw = roverRuntime.heading;
+      st.age = 0;
+    }
+
+    const stamps = stampsRef.current;
+    for (let i = 0; i < TRACK_COUNT; i++) {
+      const st = stamps[i];
+      if (st.age < TRACK_LIFE) {
+        st.age += delta;
+        const frac = 1 - st.age / TRACK_LIFE;
+        const sc = 0.72 + frac * 0.45;
+        dummy.position.set(st.x, st.y, st.z);
+        dummy.rotation.set(-Math.PI / 2, 0, st.yaw);
+        dummy.scale.set(sc, sc * 1.15, 1);
+      } else {
+        dummy.position.set(0, -999, 0);
+        dummy.scale.set(0.001, 0.001, 0.001);
+      }
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[undefined, undefined, TRACK_COUNT]}
+      frustumCulled={false}
+      raycast={() => null}
+    >
+      <planeGeometry args={[1.35, 1.35]} />
+      <meshStandardMaterial
+        map={trackTex}
+        color="#5a3324"
+        transparent
+        opacity={0.28}
+        roughness={0.98}
+        metalness={0}
+        depthWrite={false}
+        polygonOffset
+        polygonOffsetFactor={-1}
+        polygonOffsetUnits={-1}
+      />
+    </instancedMesh>
   );
 }

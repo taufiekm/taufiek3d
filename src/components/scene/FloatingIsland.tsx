@@ -26,10 +26,13 @@ useGLTF.preload(BOULDER_GLB_URL);
 useGLTF.preload(STONES_GLB_URL);
 useGLTF.preload(DESERT_BUSHES_GLB_URL);
 
-function cloneFoliageMat(raw: THREE.Material | THREE.Material[] | undefined): THREE.MeshStandardMaterial {
+function cloneFoliageMat(
+  raw: THREE.Material | THREE.Material[] | undefined,
+  uniforms: { uTime: { value: number } }
+): THREE.MeshStandardMaterial {
   const src = Array.isArray(raw) ? raw[0] : raw;
   const std = src as THREE.MeshStandardMaterial | undefined;
-  return new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#dcecc8'),
     map: std?.map ?? null,
     normalMap: std?.normalMap ?? null,
@@ -43,6 +46,31 @@ function cloneFoliageMat(raw: THREE.Material | THREE.Material[] | undefined): TH
     side: THREE.DoubleSide,
     envMapIntensity: 0.92,
   });
+  mat.customProgramCacheKey = () => 'mars-bush-wind-sway-v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = uniforms.uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>\nuniform float uTime;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        float windWeight = smoothstep(0.04, 0.48, transformed.y);
+        #ifdef USE_INSTANCING
+          vec3 instPos = instanceMatrix[3].xyz;
+        #else
+          vec3 instPos = vec3(0.0);
+        #endif
+        float phase = instPos.x * 0.42 + instPos.z * 0.37;
+        float gust = sin(uTime * 1.45 + phase) * 0.045 + sin(uTime * 2.85 + phase * 1.9 + transformed.x * 3.5) * 0.016;
+        float crossGust = cos(uTime * 1.15 + phase * 1.3) * 0.024;
+        transformed.x += gust * windWeight;
+        transformed.z += crossGust * windWeight;`
+      );
+  };
+  return mat;
 }
 
 function clonePhotogrammetryMat(raw: THREE.Material | THREE.Material[] | undefined, normalStrength = 1.25): THREE.MeshStandardMaterial {
@@ -757,16 +785,22 @@ const HERO_DESERT_BUSH_COORDS: [number, number][] = [
 function PhotogrammetryDesertBushes() {
   const gltf = useGLTF(DESERT_BUSHES_GLB_URL);
   const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
-  const extraCount = useMemo(() => (isMobileDevice() ? 8 : 14), []);
+  const isMobile = useMemo(() => isMobileDevice(), []);
+  const extraCount = isMobile ? 8 : 14;
+  const foliageUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
 
   const bushMeshes = useMemo(
     () => extractNamedMeshes(gltf.scene, ['bush_a', 'bush_b', 'bush_c', 'bush_d']),
     [gltf.scene]
   );
   const sharedMat = useMemo(
-    () => cloneFoliageMat(bushMeshes[0]?.material),
-    [bushMeshes]
+    () => cloneFoliageMat(bushMeshes[0]?.material, foliageUniforms),
+    [bushMeshes, foliageUniforms]
   );
+
+  useFrame((state) => {
+    foliageUniforms.uTime.value = state.clock.elapsedTime % 1800;
+  });
 
   useEffect(() => {
     return () => {
@@ -908,6 +942,7 @@ function PhotogrammetryDesertBushes() {
               meshRefs.current[idx] = el;
             }}
             args={[m.geometry, sharedMat, items.length]}
+            castShadow={!isMobile}
             receiveShadow
             frustumCulled={false}
           />
@@ -1081,6 +1116,80 @@ export function FloatingIsland() {
   const craterGeo = useMemo(() => getMoonCraterGeo(), []);
   const trailCoreMats = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const trailGlowMats = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
+
+  // Main terrain PBR material with anti-tiling macro variation + close-up micro-detail grit
+  const terrainMat = useMemo(() => {
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      color: '#ffdcc4',
+      map: groundTex.map,
+      normalMap: groundTex.normalMap,
+      normalScale: ISLAND_NORMAL_160,
+      roughnessMap: groundTex.roughnessMap,
+      aoMap: groundTex.aoMap,
+      aoMapIntensity: 0.82,
+      roughness: 0.92,
+      metalness: 0.02,
+      envMapIntensity: 0.42,
+    });
+    mat.customProgramCacheKey = () => 'mars-terrain-macro-detail-v1';
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>\nvarying vec2 vTerrainXZ;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>\nvTerrainXZ = position.xz;`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+varying vec2 vTerrainXZ;
+float tHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+float tNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(tHash(i), tHash(i + vec2(1.0, 0.0)), u.x),
+    mix(tHash(i + vec2(0.0, 1.0)), tHash(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+float tFbm(vec2 p) {
+  return tNoise(p) * 0.65 + tNoise(p * 2.07 + vec2(4.1, 1.7)) * 0.35;
+}`
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+float tMacro1 = tFbm(vTerrainXZ * 0.032 + vec2(3.1, 7.4));
+float tMacro2 = tNoise(vTerrainXZ * 0.085 - vec2(5.2, 2.8));
+float tMacroBlend = clamp(tMacro1 * 0.65 + tMacro2 * 0.35, 0.0, 1.0);
+diffuseColor.rgb *= mix(vec3(0.86, 0.83, 0.80), vec3(1.09, 1.03, 0.95), tMacroBlend);
+float tNearFade = smoothstep(26.0, 5.5, length(vViewPosition));
+float tGrit = (tNoise(vTerrainXZ * 2.1) * 0.6 + tNoise(vTerrainXZ * 5.2) * 0.4) - 0.5;
+diffuseColor.rgb *= 1.0 + tGrit * 0.15 * tNearFade;`
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+roughnessFactor = clamp(roughnessFactor + (tMacro2 - 0.5) * 0.12 - tGrit * 0.09 * tNearFade, 0.55, 1.0);`
+        );
+    };
+    return mat;
+  }, [groundTex]);
+
+  useEffect(() => {
+    return () => {
+      terrainMat.dispose();
+    };
+  }, [terrainMat]);
 
   const windVeilMat = useMemo(
     () =>
@@ -1354,22 +1463,8 @@ export function FloatingIsland() {
 
   return (
     <group>
-      {/* Main terrain with Poly Haven rocky_trail_02 PBR maps + baked cracks */}
-      <mesh geometry={topGeometry} receiveShadow>
-        <meshStandardMaterial
-          vertexColors
-          color="#ffdcc4"
-          map={groundTex.map}
-          normalMap={groundTex.normalMap}
-          normalScale={ISLAND_NORMAL_160}
-          roughnessMap={groundTex.roughnessMap}
-          aoMap={groundTex.aoMap}
-          aoMapIntensity={0.82}
-          roughness={0.92}
-          metalness={0.02}
-          envMapIntensity={0.42}
-        />
-      </mesh>
+      {/* Main terrain with Poly Haven rocky_trail_02 PBR + macro anti-tiling + close-up micro grit */}
+      <mesh geometry={topGeometry} receiveShadow material={terrainMat} />
 
       {/* Smooth terrain-hugging GLSL desert wind-sand drift veil */}
       <mesh geometry={topGeometry} material={windVeilMat} raycast={() => null} />

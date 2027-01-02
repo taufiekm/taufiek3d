@@ -11,7 +11,7 @@ import {
   getWaterRippleTextures,
 } from '../../../utils/proceduralTextures';
 import { isMobileDevice } from '../../../utils/device';
-import { ContactShadowDecal, GlowHalo, LightPool } from '../GlowHalo';
+import { ContactShadowDecal, GlowHalo, GroundingDustSkirt, LightPool } from '../GlowHalo';
 import { ZoneInteractable } from './ZoneInteractable';
 
 const TRADE_NORMAL_045 = new THREE.Vector2(0.45, 0.45);
@@ -217,6 +217,7 @@ function TechPod({ pos, warmAccent = '#d9b589' }: { pos: [number, number, number
   const metalTex = useMemo(() => getBrushedMetalTextures(), []);
   return (
     <group position={pos}>
+      <GroundingDustSkirt position={[0, 0.015, 0]} innerRadius={1.1} radius={1.65} opacity={0.82} />
       <ContactShadowDecal position={[0, 0.03, 0]} radius={1.35} opacity={0.36} />
       <mesh position={[0, 0.92, 0]} castShadow receiveShadow>
         <sphereGeometry args={[1.05, 24, 20]} />
@@ -346,6 +347,7 @@ export function TradingOutpostZone() {
       <ZoneInteractable zoneId="trading" radius={6.1} labelY={5.6}>
         {/* Main multi-ribbed circular metallic crystal projector base */}
         <group position={[-0.6, 0, -0.4]}>
+          <GroundingDustSkirt position={[0, 0.015, 0]} innerRadius={2.9} radius={3.95} opacity={0.85} />
           <ContactShadowDecal position={[0, 0.03, 0]} radius={3.25} opacity={0.36} />
           <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[2.35, 2.85, 0.7, 24]} />
@@ -608,6 +610,7 @@ export function TradingOutpostZone() {
 
         {/* Secondary golden holographic cube pedestal */}
         <group position={[2.8, 0, 0.5]}>
+          <GroundingDustSkirt position={[0, 0.015, 0]} innerRadius={1.2} radius={1.9} opacity={0.82} />
           <ContactShadowDecal position={[0, 0.03, 0]} radius={1.65} opacity={0.34} />
           <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
             <cylinderGeometry args={[1.15, 1.35, 0.44, 16]} />

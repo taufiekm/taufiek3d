@@ -491,3 +491,33 @@ export function getDustPuffTexture(): THREE.CanvasTexture {
   cachedDustPuff = tex;
   return cachedDustPuff;
 }
+
+let cachedRoverTrack: THREE.CanvasTexture | null = null;
+export function getRoverTrackDecalTexture(): THREE.CanvasTexture {
+  if (cachedRoverTrack) return cachedRoverTrack;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const c = size * 0.5;
+
+  // Soft concentric hover-scorch / displaced sand ring
+  const g = ctx.createRadialGradient(c, c, c * 0.08, c, c, c * 0.92);
+  g.addColorStop(0.0, 'rgba(42, 22, 16, 0.45)');
+  g.addColorStop(0.45, 'rgba(58, 30, 20, 0.52)');
+  g.addColorStop(0.75, 'rgba(130, 74, 52, 0.24)');
+  g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(c, c, c * 0.92, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  cachedRoverTrack = tex;
+  return cachedRoverTrack;
+}
