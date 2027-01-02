@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { getIslandRadiusAtAngle, getTerrainHeight, ISLAND_SCALE } from '../../utils/terrain';
 import {
   getRockyTrailTextures,
+  getSlateTextures,
   getStoneBrickTextures,
 } from '../../utils/proceduralTextures';
 import { ZONES } from '../../data/portfolioData';
@@ -179,92 +180,187 @@ const PEBBLES: { x: number; z: number; s: number; c: string }[] = [
   { x: 14.8 * ISLAND_SCALE, z: -1.8 * ISLAND_SCALE, s: 0.42, c: '#ebc0a8' },
 ];
 
-// Create a sculpted golden glowing ribbon geometry that hugs the terrain height
-function createTrailGeometry(points: [number, number][], width = 1.15, yOffset = 0.08): THREE.BufferGeometry {
-  const curve3 = new THREE.CatmullRomCurve3(
-    points.map(([x, z]) => new THREE.Vector3(x, getTerrainHeight(x, z) + yOffset, z))
-  );
-  const segs = 64;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
+interface RoadSpec {
+  pts: [number, number][];
+  baseWidth: number;
+  yOffset: number;
+  startFlare?: number;
+  endFlare?: number;
+  startGlowFade?: number;
+  endGlowFade?: number;
+  tuckStart?: boolean;
+  tuckEnd?: boolean;
+  bridgeCauseway?: boolean;
+  roundEnd?: boolean;
+}
 
-  for (let i = 0; i <= segs; i++) {
-    const t = i / segs;
+interface RoadBundle {
+  deck: THREE.BufferGeometry;
+  curb: THREE.BufferGeometry;
+  goldStrip: THREE.BufferGeometry;
+  goldGlow: THREE.BufferGeometry;
+  dustSkirt: THREE.BufferGeometry;
+}
+
+// Unified flared dark-slate road builder matching Compass Plaza & Landing Pad
+// Uses per-vertex terrain elevation + slope clearance (zero dirt clipping),
+// optional elevated solid stone causeway bridging valleys, and optional rounded end apron
+function createRoadBundle(spec: RoadSpec): RoadBundle {
+  const {
+    pts,
+    baseWidth,
+    yOffset,
+    startFlare = 1.0,
+    endFlare = 1.0,
+    startGlowFade = 0.06,
+    endGlowFade = 0.09,
+    tuckStart = false,
+    tuckEnd = false,
+    bridgeCauseway = false,
+    roundEnd = false,
+  } = spec;
+
+  const curve3 = new THREE.CatmullRomCurve3(
+    pts.map(([x, z]) => new THREE.Vector3(x, getTerrainHeight(x, z) + yOffset, z))
+  );
+  const segs = 96;
+  const smooth = THREE.MathUtils.smoothstep;
+
+  const startY = getTerrainHeight(pts[0][0], pts[0][1]) + 0.14;
+  const endPt = pts[pts.length - 1];
+  const endY = getTerrainHeight(endPt[0], endPt[1]) + 0.1;
+
+  const halfWidthAt = (t: number) => {
+    const sF = 1 + (startFlare - 1) * Math.pow(1 - smooth(t, 0.0, 0.16), 1.6);
+    const eF = 1 + (endFlare - 1) * Math.pow(smooth(t, 0.8, 1.0), 1.6);
+    let hw = baseWidth * 0.5 * Math.max(sF, eF);
+    if (roundEnd && t > 0.94) {
+      const u = (t - 0.94) / 0.06;
+      hw *= Math.sqrt(Math.max(0.08, 1 - u * u));
+    }
+    return hw;
+  };
+
+  const surfaceYAt = (vx: number, vz: number, t: number) => {
+    const h = getTerrainHeight(vx, vz);
+    const slope = Math.hypot(
+      getTerrainHeight(vx + 0.5, vz) - getTerrainHeight(vx - 0.5, vz),
+      getTerrainHeight(vx, vz + 0.5) - getTerrainHeight(vx, vz - 0.5)
+    );
+    const terrainSafeY = h + yOffset + Math.min(0.24, slope * 0.24);
+    const bridgeY = bridgeCauseway ? THREE.MathUtils.lerp(startY, endY, smooth(t, 0.0, 1.0)) : -999;
+    const base = bridgeCauseway ? Math.max(bridgeY, terrainSafeY) : terrainSafeY;
+    const tuck =
+      !bridgeCauseway
+        ? (tuckStart ? (1 - smooth(t, 0.0, 0.04)) * 0.025 : 0) +
+          (tuckEnd ? smooth(t, 0.96, 1.0) * 0.025 : 0)
+        : 0;
+    return { y: base - tuck, terrainH: h, gap: base - h };
+  };
+
+  const sampleRow = (t: number) => {
     const pt = curve3.getPoint(t);
     const tangent = curve3.getTangent(t).setY(0).normalize();
     const perp = new THREE.Vector3(-tangent.z, 0, tangent.x);
+    const hw = halfWidthAt(t);
+    return { x: pt.x, z: pt.z, perp, hw };
+  };
 
-    const left = pt.clone().addScaledVector(perp, width * 0.5);
-    const right = pt.clone().addScaledVector(perp, -width * 0.5);
-    left.y = getTerrainHeight(left.x, left.z) + yOffset;
-    right.y = getTerrainHeight(right.x, right.z) + yOffset;
+  const rows = Array.from({ length: segs + 1 }, (_, i) => sampleRow(i / segs));
 
-    positions.push(left.x, left.y, left.z, right.x, right.y, right.z);
-    uvs.push(0, t, 1, t);
+  // Helper to append a ribbon strip given lateral offsets & per-vertex callbacks
+  const buildStrip = (
+    offsetsFn: (hw: number) => number[],
+    buildVert: (
+      row: ReturnType<typeof sampleRow>,
+      t: number,
+      k: number,
+      off: number
+    ) => { vx: number; vy: number; vz: number; u: number; v: number; col: number[] }
+  ) => {
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const col: number[] = [];
+    const idx: number[] = [];
+    const cols = offsetsFn(1).length;
+    const colorLen = buildVert(rows[0], 0, 0, 0).col.length;
 
-    if (i < segs) {
-      const a = i * 2;
-      const b = a + 1;
-      const c = a + 2;
-      const d = a + 3;
-      indices.push(a, c, b, b, c, d);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-// Create 3D sculpted stone trim curbs flanking both sides of a golden trail ribbon
-function createTrailCurbGeometry(
-  points: [number, number][],
-  innerHalfWidth: number,
-  curbWidth = 0.24,
-  curbHeight = 0.11,
-  yOffset = 0.08
-): THREE.BufferGeometry {
-  const curve3 = new THREE.CatmullRomCurve3(
-    points.map(([x, z]) => new THREE.Vector3(x, getTerrainHeight(x, z) + yOffset, z))
-  );
-  const segs = 64;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-  const uCoords = [0, 0.3, 0.7, 1.0];
-
-  for (const side of [1, -1] as const) {
-    const base = positions.length / 3;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
-      const pt = curve3.getPoint(t);
-      const tangent = curve3.getTangent(t).setY(0).normalize();
-      const perp = new THREE.Vector3(-tangent.z, 0, tangent.x);
-
-      const endTaper = Math.min(1, t * 14, (1 - t) * 14);
-      const h = curbHeight * endTaper;
-
-      const offsets = [
-        innerHalfWidth - 0.04,
-        innerHalfWidth + 0.03,
-        innerHalfWidth + curbWidth - 0.06,
-        innerHalfWidth + curbWidth,
-      ];
-      const heights = [-0.06, h, h * 0.9, -0.08];
-
-      for (let k = 0; k < 4; k++) {
-        const vx = pt.x + perp.x * side * offsets[k];
-        const vz = pt.z + perp.z * side * offsets[k];
-        const vy = getTerrainHeight(vx, vz) + yOffset + heights[k];
-        positions.push(vx, vy, vz);
-        uvs.push(uCoords[k], t * 10);
+      const row = rows[i];
+      const offs = offsetsFn(row.hw);
+      for (let k = 0; k < cols; k++) {
+        const res = buildVert(row, t, k, offs[k]);
+        pos.push(res.vx, res.vy, res.vz);
+        uv.push(res.u, res.v);
+        col.push(...res.col);
       }
     }
+    for (let i = 0; i < segs; i++) {
+      for (let k = 0; k < cols - 1; k++) {
+        const a = i * cols + k;
+        const b = a + 1;
+        const c = (i + 1) * cols + k;
+        const d = c + 1;
+        idx.push(a, b, c, b, d, c);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, colorLen));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
 
+  // 1. Crowned dark-slate roadway deck (5 vertices across to hug side slopes cleanly)
+  const deck = buildStrip(
+    (hw) => [-hw, -hw * 0.5, 0, hw * 0.5, hw],
+    (row, t, k, off) => {
+      const vx = row.x + row.perp.x * off;
+      const vz = row.z + row.perp.z * off;
+      const { y } = surfaceYAt(vx, vz, t);
+      const crown = k === 2 ? 0.016 : k === 1 || k === 3 ? 0.01 : 0.0;
+      const shade = k === 2 ? 1.0 : k === 1 || k === 3 ? 0.94 : 0.82;
+      return { vx, vy: y + crown, vz, u: vx * 0.35, v: vz * 0.35, col: [shade, shade, shade] };
+    }
+  );
+
+  // 2. Sculpted stone curbs flanking both flared edges (solid deep skirt walls on causeway bridge)
+  const curbPos: number[] = [];
+  const curbUv: number[] = [];
+  const curbIdx: number[] = [];
+  const curbWidth = 0.24;
+  const curbHeight = 0.1;
+  const skirtDrop = bridgeCauseway ? -0.85 : -0.22;
+  const uCoords = [0, 0.3, 0.7, 1.0];
+  for (const side of [1, -1] as const) {
+    const base = curbPos.length / 3;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const row = rows[i];
+      const endTaper = Math.min(1, t / 0.06, (1 - t) / 0.06);
+      const h = curbHeight * endTaper;
+      const ihw = row.hw + 0.01;
+      const offs = [ihw - 0.04, ihw + 0.03, ihw + curbWidth - 0.05, ihw + curbWidth];
+      const hs = [-0.07, h, h * 0.88, skirtDrop];
+      for (let k = 0; k < 4; k++) {
+        const vx = row.x + row.perp.x * side * offs[k];
+        const vz = row.z + row.perp.z * side * offs[k];
+        const edgeSample = surfaceYAt(
+          row.x + row.perp.x * side * row.hw,
+          row.z + row.perp.z * side * row.hw,
+          t
+        );
+        const vy =
+          k === 3 && bridgeCauseway
+            ? Math.min(edgeSample.y + skirtDrop, edgeSample.terrainH - 0.18)
+            : edgeSample.y + hs[k];
+        curbPos.push(vx, vy, vz);
+        curbUv.push(uCoords[k], t * 12);
+      }
+    }
     for (let i = 0; i < segs; i++) {
       for (let k = 0; k < 3; k++) {
         const a = base + i * 4 + k;
@@ -272,37 +368,169 @@ function createTrailCurbGeometry(
         const c = base + (i + 1) * 4 + k;
         const d = c + 1;
         if (side === 1) {
-          indices.push(a, b, c, b, d, c);
+          curbIdx.push(a, b, c, b, d, c);
         } else {
-          indices.push(a, c, b, b, c, d);
+          curbIdx.push(a, c, b, b, c, d);
         }
       }
     }
   }
+  const curb = new THREE.BufferGeometry();
+  curb.setAttribute('position', new THREE.Float32BufferAttribute(curbPos, 3));
+  curb.setAttribute('uv', new THREE.Float32BufferAttribute(curbUv, 2));
+  curb.setIndex(curbIdx);
+  curb.computeVertexNormals();
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
+  // 3. Refined golden energy inlay channels (center ribbon + twin edge pinstripes) with soft faded ends
+  const appendInlay = (
+    pos: number[],
+    uv: number[],
+    col: number[],
+    idx: number[],
+    centerOffFn: (hw: number) => number,
+    halfRibbon: number,
+    elev: number,
+    peakAlpha: number
+  ) => {
+    const base = pos.length / 3;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const row = rows[i];
+      const fadeIn = smooth(t, 0.0, startGlowFade);
+      const fadeOut = 1 - smooth(t, 1 - endGlowFade, 1.0);
+      const alpha = THREE.MathUtils.clamp(fadeIn * fadeOut * peakAlpha, 0, 1);
+      const cOff = centerOffFn(row.hw);
+      for (let k = 0; k < 2; k++) {
+        const off = cOff + (k === 0 ? -halfRibbon : halfRibbon);
+        const vx = row.x + row.perp.x * off;
+        const vz = row.z + row.perp.z * off;
+        const { y } = surfaceYAt(vx, vz, t);
+        pos.push(vx, y + elev, vz);
+        uv.push(k, t);
+        col.push(1.0, 0.92, 0.72, alpha);
+      }
+    }
+    for (let i = 0; i < segs; i++) {
+      const a = base + i * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  };
+
+  const sPos: number[] = [];
+  const sUv: number[] = [];
+  const sCol: number[] = [];
+  const sIdx: number[] = [];
+  appendInlay(sPos, sUv, sCol, sIdx, () => 0, 0.12, 0.028, 1.0);
+  appendInlay(sPos, sUv, sCol, sIdx, (hw) => -(hw - 0.14), 0.028, 0.018, 0.85);
+  appendInlay(sPos, sUv, sCol, sIdx, (hw) => hw - 0.14, 0.028, 0.018, 0.85);
+  const goldStrip = new THREE.BufferGeometry();
+  goldStrip.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+  goldStrip.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
+  goldStrip.setAttribute('color', new THREE.Float32BufferAttribute(sCol, 4));
+  goldStrip.setIndex(sIdx);
+  goldStrip.computeVertexNormals();
+
+  // Soft additive halo under center golden inlay channel
+  const gPos: number[] = [];
+  const gUv: number[] = [];
+  const gCol: number[] = [];
+  const gIdx: number[] = [];
+  appendInlay(gPos, gUv, gCol, gIdx, () => 0, 0.34, 0.024, 0.72);
+  const goldGlow = new THREE.BufferGeometry();
+  goldGlow.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3));
+  goldGlow.setAttribute('uv', new THREE.Float32BufferAttribute(gUv, 2));
+  goldGlow.setAttribute('color', new THREE.Float32BufferAttribute(gCol, 4));
+  goldGlow.setIndex(gIdx);
+  goldGlow.computeVertexNormals();
+
+  // 4. Thin Mars-soil grounding dust collar outside both curbs (suppressed mid-span on elevated bridge)
+  const dPos: number[] = [];
+  const dUv: number[] = [];
+  const dCol: number[] = [];
+  const dIdx: number[] = [];
+  const outSteps = 4;
+  const skirtSpan = 0.95;
+  for (const side of [1, -1] as const) {
+    const base = dPos.length / 3;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const row = rows[i];
+      const endFade = Math.min(1, t / 0.08, (1 - t) / 0.08);
+      for (let k = 0; k <= outSteps; k++) {
+        const uOut = k / outSteps;
+        const off = row.hw + curbWidth * 0.65 + uOut * skirtSpan;
+        const vx = row.x + row.perp.x * side * off;
+        const vz = row.z + row.perp.z * side * off;
+        const { terrainH, gap } = surfaceYAt(vx, vz, t);
+        const bridgeFade = bridgeCauseway ? 1 - smooth(gap, 0.25, 0.6) : 1.0;
+        const macro =
+          0.5 +
+          0.23 * Math.sin(2.1 * vx + 0.85 * vz) +
+          0.17 * Math.sin(2.8 * vz - 1.2 * vx) +
+          0.1 * Math.cos(4.5 * vx + 3.1 * vz);
+        const edge = Math.exp(-uOut * (3.2 - 1.3 * macro));
+        const shade = 1 - 0.58 * edge;
+        const light = Math.max(0.12, shade) * (0.34 + 0.26 * macro);
+        const alpha = THREE.MathUtils.clamp(
+          (0.2 + 0.18 * macro + 0.22 * edge) *
+            (1 - smooth(uOut, 0.08, 1.0)) *
+            endFade *
+            bridgeFade *
+            0.85,
+          0,
+          1
+        );
+        const vy = terrainH + 0.012 + edge * (0.016 + 0.024 * macro);
+        dPos.push(vx, vy, vz);
+        dUv.push(0.095 * vx + 0.064 * vz, 0.095 * vz - 0.064 * vx);
+        dCol.push(light, light * (0.65 + 0.12 * macro), light * 0.55, alpha);
+      }
+    }
+    const cols = outSteps + 1;
+    for (let i = 0; i < segs; i++) {
+      for (let k = 0; k < outSteps; k++) {
+        const a = base + i * cols + k;
+        const b = a + 1;
+        const c = base + (i + 1) * cols + k;
+        const d = c + 1;
+        if (side === 1) {
+          dIdx.push(a, b, c, b, d, c);
+        } else {
+          dIdx.push(a, c, b, b, c, d);
+        }
+      }
+    }
+  }
+  const dustSkirt = new THREE.BufferGeometry();
+  dustSkirt.setAttribute('position', new THREE.Float32BufferAttribute(dPos, 3));
+  dustSkirt.setAttribute('uv', new THREE.Float32BufferAttribute(dUv, 2));
+  dustSkirt.setAttribute('color', new THREE.Float32BufferAttribute(dCol, 4));
+  dustSkirt.setIndex(dIdx);
+  dustSkirt.computeVertexNormals();
+
+  return { deck, curb, goldStrip, goldGlow, dustSkirt };
 }
 
 // Single-draw-call scatter & canyon mesa helpers
 const TRAIL_EXCLUSION_SEGMENTS: [[number, number], [number, number]][] = [
-  [[0, 21.6], [0, 13.23]],
-  [[-4.04, 9.46], [-9.2, 10.65]],
-  [[-9.2, 10.65], [-15.2, 11.75]],
-  [[-15.2, 11.75], [-19.45, 11.25]],
-  [[-2.32, 5.86], [-6.8, 0.8]],
-  [[-6.8, 0.8], [-12.0, -4.6]],
-  [[-12.0, -4.6], [-17.97, -10.63]],
-  [[2.32, 5.86], [5.8, 2.2]],
-  [[5.8, 2.2], [6.4, -1.6]],
-  [[6.4, -1.6], [4.1, -4.2]],
-  [[4.1, -4.2], [1.0, -5.85]],
-  [[1.08, -17.23], [6.42, -22.62]],
-  [[4.95, 9.28], [19.65, 8.65]],
+  [[0, 21.45], [0, 13.35]],
+  [[-4.12, 9.52], [-9.6, 11.15]],
+  [[-9.6, 11.15], [-16.2, 12.65]],
+  [[-16.2, 12.65], [-21.4, 12.55]],
+  [[-21.4, 12.55], [-23.25, 10.65]],
+  [[-2.42, 5.78], [-6.8, 1.2]],
+  [[-6.8, 1.2], [-12.2, -3.5]],
+  [[-12.2, -3.5], [-17.4, -7.2]],
+  [[-17.4, -7.2], [-19.45, -9.15]],
+  [[-19.45, -9.15], [-19.12, -11.35]],
+  [[2.42, 5.78], [4.35, 2.35]],
+  [[4.35, 2.35], [4.15, -1.25]],
+  [[4.15, -1.25], [2.25, -3.95]],
+  [[2.25, -3.95], [0.74, -6.12]],
+  [[0.74, -16.95], [3.65, -20.95]],
+  [[3.65, -20.95], [6.48, -23.08]],
+  [[4.55, 9.15], [12.8, 8.65]],
+  [[12.8, 8.65], [20.95, 7.15]],
 ];
 
 const ZONE_CLEAR_RADII: Record<string, number> = {
@@ -1112,6 +1340,7 @@ function getMoonCraterGeo(): THREE.BufferGeometry {
 
 export function FloatingIsland() {
   const groundTex = useMemo(() => getRockyTrailTextures(), []);
+  const slateTex = useMemo(() => getSlateTextures(), []);
   const stoneTex = useMemo(() => getStoneBrickTextures(), []);
   const craterGeo = useMemo(() => getMoonCraterGeo(), []);
   const trailCoreMats = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
@@ -1355,108 +1584,139 @@ roughnessFactor = clamp(roughnessFactor + (tMacro2 - 0.5) * 0.12 - tGrit * 0.09 
     return { topGeometry: tGeo, bottomGeometry: bGeo };
   }, []);
 
-  // Luminous golden energy paths matching the scaled overworld map
-  const trails = useMemo(
-    () => {
-      const specs: {
-        pts: [number, number][];
-        coreWidth: number;
-        coreY: number;
-        edgeWidth: number;
-        edgeY: number;
-      }[] = [
-        // T0: Arrival -> Compass Plaza (tucked cleanly under both rims)
-        {
-          pts: [
-            [0, 21.6],
-            [0, 17.5],
-            [0, 13.23],
-          ],
-          coreWidth: 1.35,
-          coreY: 0.08,
-          edgeWidth: 1.95,
-          edgeY: 0.05,
-        },
-        // T1: Compass Plaza -> Orbi Trade front dock (sweeping south of TechPod #2 & coin pedestal)
-        {
-          pts: [
-            [-4.04, 9.46],
-            [-9.2, 10.65],
-            [-15.2, 11.75],
-            [-19.45, 11.25],
-          ],
-          coreWidth: 1.28,
-          coreY: 0.08,
-          edgeWidth: 1.85,
-          edgeY: 0.05,
-        },
-        // T2: Compass Plaza NW -> 14daypilot Airfield apron front-right edge (clear of lamp & airplane)
-        {
-          pts: [
-            [-2.32, 5.86],
-            [-6.8, 0.8],
-            [-12.0, -4.6],
-            [-15.8, -8.2],
-            [-17.97, -10.63],
-          ],
-          coreWidth: 1.25,
-          coreY: 0.1,
-          edgeWidth: 1.8,
-          edgeY: 0.06,
-        },
-        // T3: Compass Plaza NE -> Observatory open South balustrade entrance
-        {
-          pts: [
-            [2.32, 5.86],
-            [5.8, 2.2],
-            [6.4, -1.6],
-            [4.1, -4.2],
-            [1.0, -5.85],
-          ],
-          coreWidth: 1.2,
-          coreY: 0.1,
-          edgeWidth: 1.75,
-          edgeY: 0.06,
-        },
-        // T4: Observatory open North balustrade exit -> Designer Studio front wooden stairs foot
-        {
-          pts: [
-            [1.08, -17.23],
-            [2.35, -19.25],
-            [4.35, -21.15],
-            [6.42, -22.62],
-          ],
-          coreWidth: 1.15,
-          coreY: 0.11,
-          edgeWidth: 1.68,
-          edgeY: 0.07,
-        },
-      ];
-
-      return specs.map(({ pts, coreWidth, coreY, edgeWidth, edgeY }) => ({
-        core: createTrailGeometry(pts, coreWidth, coreY),
-        edge: createTrailGeometry(pts, edgeWidth, edgeY),
-        curb: createTrailCurbGeometry(pts, coreWidth * 0.5 + 0.03, 0.24, 0.11, coreY),
-      }));
-    },
-    []
-  );
-
-  // Curved cream stepping stones spanning cleanly from Compass Plaza East rim to Booka entrance
-  const steppingStones = useMemo(() => {
-    const count = 13;
-    const pts: { x: number; z: number; rotY: number }[] = [];
-    const sample = (t: number): [number, number] => [
-      4.95 + t * 14.7,
-      9.28 - t * 0.63 + Math.sin(t * Math.PI) * 0.35,
+  // Dark-slate & golden-inlay flared roadways harmonized with Landing Pad & Compass Plaza
+  const trails = useMemo<RoadBundle[]>(() => {
+    const specs: RoadSpec[] = [
+      // T0: Landing Pad -> Compass Plaza (tucked cleanly into both rims)
+      {
+        pts: [
+          [0, 21.45],
+          [0, 17.4],
+          [0, 13.35],
+        ],
+        baseWidth: 1.6,
+        yOffset: 0.08,
+        startFlare: 1.16,
+        endFlare: 1.16,
+      },
+      // T1: Compass Plaza West -> Orbi Trade open front plaza (clears TechPod #2 & coin pedestal)
+      {
+        pts: [
+          [-4.12, 9.52],
+          [-9.6, 11.15],
+          [-16.2, 12.65],
+          [-21.4, 12.55],
+          [-23.25, 10.65],
+        ],
+        baseWidth: 1.5,
+        yOffset: 0.09,
+        startFlare: 1.16,
+        endFlare: 1.24,
+        endGlowFade: 0.18,
+        roundEnd: true,
+      },
+      // T2: Compass Plaza NW -> 14daypilot Airfield apron center (perpendicular tucked entry)
+      {
+        pts: [
+          [-2.42, 5.78],
+          [-6.8, 1.2],
+          [-12.2, -3.5],
+          [-17.4, -7.2],
+          [-19.45, -9.15],
+          [-19.12, -11.35],
+        ],
+        baseWidth: 1.48,
+        yOffset: 0.1,
+        startFlare: 1.16,
+        endFlare: 1.18,
+        endGlowFade: 0.16,
+        tuckEnd: true,
+      },
+      // T3: Compass Plaza NE -> Observatory open South gate (graceful S-curve, tucked under stone rim)
+      {
+        pts: [
+          [2.42, 5.78],
+          [4.35, 2.35],
+          [4.15, -1.25],
+          [2.25, -3.95],
+          [0.74, -6.12],
+        ],
+        baseWidth: 1.46,
+        yOffset: 0.11,
+        startFlare: 1.16,
+        endFlare: 1.18,
+        tuckEnd: true,
+      },
+      // T4: Observatory North gate -> Designer Studio wooden stairs (elevated solid stone causeway bridging valley)
+      {
+        pts: [
+          [0.74, -16.95],
+          [1.65, -18.85],
+          [3.65, -20.95],
+          [5.45, -22.25],
+          [6.48, -23.08],
+        ],
+        baseWidth: 1.42,
+        yOffset: 0.12,
+        startFlare: 1.16,
+        endFlare: 1.18,
+        endGlowFade: 0.14,
+        bridgeCauseway: true,
+      },
     ];
+
+    return specs.map(createRoadBundle);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      trails.forEach((tr) => {
+        tr.deck.dispose();
+        tr.curb.dispose();
+        tr.goldStrip.dispose();
+        tr.goldGlow.dispose();
+        tr.dustSkirt.dispose();
+      });
+    };
+  }, [trails]);
+
+  // Extended curved slate stepping stones from Compass Plaza East rim right into Booka courtyard
+  const steppingStones = useMemo(() => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(4.55, 0, 9.15),
+      new THREE.Vector3(9.4, 0, 9.1),
+      new THREE.Vector3(14.8, 0, 8.35),
+      new THREE.Vector3(18.6, 0, 7.65),
+      new THREE.Vector3(20.95, 0, 7.15),
+    ]);
+    const count = 15;
+    const pts: {
+      x: number;
+      z: number;
+      rotY: number;
+      tiltX: number;
+      tiltZ: number;
+      w: number;
+      l: number;
+    }[] = [];
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
-      const [sx, sz] = sample(t);
-      const [nx, nz] = sample(Math.min(1, t + 0.02));
-      const [px, pz] = sample(Math.max(0, t - 0.02));
-      const rotY = -Math.atan2(nz - pz, nx - px);
-      pts.push({ x: sx, z: sz, rotY });
+      const p = curve.getPoint(t);
+      const tan = curve.getTangent(t);
+      const jitter = Math.sin(i * 4.7) * 0.06;
+      const baseW = i === count - 1 ? 1.65 : i === count - 2 ? 1.38 : 1.12 + (i % 3) * 0.06;
+      const baseL = i >= count - 2 ? 0.86 : 0.68 + ((i * 3) % 4) * 0.03;
+      const hx = getTerrainHeight(p.x + 0.4, p.z) - getTerrainHeight(p.x - 0.4, p.z);
+      const hz = getTerrainHeight(p.x, p.z + 0.4) - getTerrainHeight(p.x, p.z - 0.4);
+      pts.push({
+        x: p.x,
+        z: p.z,
+        rotY: -Math.atan2(tan.z, tan.x) + jitter,
+        tiltX: Math.atan2(hz, 0.8) * 0.7,
+        tiltZ: -Math.atan2(hx, 0.8) * 0.7,
+        w: baseL,
+        l: baseW,
+      });
     }
     return pts;
   }, []);
@@ -1521,66 +1781,100 @@ roughnessFactor = clamp(roughnessFactor + (tMacro2 - 0.5) * 0.12 - tGrit * 0.09 
         <PhotogrammetryMesas />
       </Suspense>
 
-      {/* Glowing golden energy trails with animated shimmer & additive halo strip */}
+      {/* Dark-slate roadways with golden inlay channels, flared entries & Mars dust collars */}
       {trails.map((trail, idx) => (
         <group key={idx}>
-          <mesh geometry={trail.edge} raycast={() => null}>
+          <mesh geometry={trail.dustSkirt} receiveShadow raycast={() => null}>
+            <meshStandardMaterial
+              vertexColors
+              transparent
+              depthWrite={false}
+              map={groundTex.map}
+              roughness={1}
+              metalness={0}
+              envMapIntensity={0.32}
+              polygonOffset
+              polygonOffsetFactor={-1}
+              polygonOffsetUnits={-1}
+            />
+          </mesh>
+          <mesh geometry={trail.deck} receiveShadow>
+            <meshStandardMaterial
+              vertexColors
+              color="#535c6b"
+              map={slateTex.map}
+              normalMap={slateTex.normalMap}
+              normalScale={ISLAND_NORMAL_070}
+              roughnessMap={slateTex.roughnessMap}
+              aoMap={slateTex.aoMap}
+              aoMapIntensity={0.62}
+              roughness={0.76}
+              metalness={0.14}
+              envMapIntensity={0.75}
+            />
+          </mesh>
+          <mesh geometry={trail.curb} castShadow receiveShadow>
+            <meshStandardMaterial
+              color="#cfc0b3"
+              map={stoneTex.map}
+              normalMap={stoneTex.normalMap}
+              normalScale={ISLAND_NORMAL_070}
+              roughnessMap={stoneTex.roughnessMap}
+              roughness={0.86}
+              metalness={0.05}
+            />
+          </mesh>
+          <mesh geometry={trail.goldGlow} raycast={() => null}>
             <meshBasicMaterial
               ref={(el) => {
                 trailGlowMats.current[idx] = el;
               }}
-              color="#ffcf66"
+              vertexColors
               transparent
-              opacity={0.28}
+              opacity={0.22}
               depthWrite={false}
               blending={THREE.AdditiveBlending}
               side={THREE.DoubleSide}
             />
           </mesh>
-          <mesh geometry={trail.core}>
+          <mesh geometry={trail.goldStrip} raycast={() => null}>
             <meshStandardMaterial
               ref={(el) => {
                 trailCoreMats.current[idx] = el;
               }}
+              vertexColors
               color="#fff4c8"
-              emissive="#ffd675"
-              emissiveIntensity={1.28}
-              roughness={0.32}
+              emissive="#ffd46b"
+              emissiveIntensity={1.32}
+              transparent
+              depthWrite={false}
+              roughness={0.28}
               side={THREE.DoubleSide}
-            />
-          </mesh>
-          <mesh geometry={trail.curb} castShadow receiveShadow>
-            <meshStandardMaterial
-              color="#d4c4b8"
-              map={stoneTex.map}
-              normalMap={stoneTex.normalMap}
-              normalScale={ISLAND_NORMAL_070}
-              roughnessMap={stoneTex.roughnessMap}
-              roughness={0.84}
-              metalness={0.06}
             />
           </mesh>
         </group>
       ))}
 
-      {/* Neat curved hand-carved stone stepping tiles connecting Compass Plaza to Booka */}
-      {steppingStones.map(({ x, z, rotY }, idx) => (
+      {/* Extended curved warm-slate stepping tiles connecting Compass Plaza right into Booka courtyard */}
+      {steppingStones.map(({ x, z, rotY, tiltX, tiltZ, w, l }, idx) => (
         <RoundedBox
           key={idx}
-          args={[0.72, 0.16, 1.15]}
-          radius={0.055}
+          args={[w, 0.16, l]}
+          radius={0.05}
           smoothness={3}
-          position={[x, getTerrainHeight(x, z) + 0.08, z]}
-          rotation={[0, rotY, 0]}
+          position={[x, getTerrainHeight(x, z) + 0.06, z]}
+          rotation={[tiltX, rotY, tiltZ]}
           receiveShadow
+          castShadow
         >
           <meshStandardMaterial
-            color="#e6ddd2"
+            color="#8f8983"
             map={stoneTex.map}
             normalMap={stoneTex.normalMap}
             normalScale={ISLAND_NORMAL_055}
             roughnessMap={stoneTex.roughnessMap}
-            roughness={0.82}
+            roughness={0.8}
+            metalness={0.08}
           />
         </RoundedBox>
       ))}
